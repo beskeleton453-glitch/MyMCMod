@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>FloatBox App</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #0b1120;
+    --border: #334155;
+    --accent: #38bdf8;
+    --accent2: #6366f1;
+    --green: #22c55e;
+    --yellow: #facc15;
+    --red: #ef4444;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Roboto, sans-serif;
+    font-size: 13px; overflow-x: hidden;
+  }
+  #app { padding: 10px; min-height: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .wrap { flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 6px; }
+  .flex1 { flex: 1; min-width: 0; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px;
+  }
+  .btn {
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 11px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; user-select: none; text-align: center;
+  }
+  .btn:active { transform: scale(0.97); opacity: 0.85; }
+  .btn-primary { background: linear-gradient(90deg, #0284c7, #4f46e5); border: none; color: #fff; }
+  .btn-green { background: #16a34a; border: none; color: #fff; }
+  .btn-red { background: #dc2626; border: none; color: #fff; }
+  .btn-sm { padding: 4px 8px; font-size: 11.5px; }
+  input, textarea, select {
+    width: 100%; background: var(--surface2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 9px; font-size: 12.5px; outline: none; font-family: inherit;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .muted { color: var(--muted); font-size: 11.5px; }
+  .chip {
+    background: #172554; color: #93c5fd; border: 1px solid #1e40af;
+    border-radius: 999px; padding: 3px 9px; font-size: 11px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .list-item {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 9px; padding: 7px 9px;
+  }
+  .badge {
+    background: rgba(56,189,248,0.18); color: var(--accent);
+    border-radius: 6px; padding: 2px 6px; font-size: 10.5px; font-weight: 600;
+  }
+  .sep { height: 1px; background: var(--border); margin: 4px 0; }
+  .center { text-align: center; }
+  canvas { display: block; margin: 0 auto; border-radius: 8px; touch-action: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.APPS = {};
+window.FB = window.FloatBox || {
+  toast: m => alert(m),
+  vibrate: () => {},
+  copy: t => navigator.clipboard?.writeText(t),
+  paste: () => '',
+  saveData: (k, v) => localStorage.setItem('fb_' + k, v),
+  loadData: k => localStorage.getItem('fb_' + k) || '',
+  openApp: (id, t) => location.href = '?app=' + encodeURIComponent(id),
+  closeWindow: () => {},
+  openUrl: u => window.open(u, '_blank'),
+  pickFile: () => alert('Chỉ hỗ trợ chọn tệp trên Android'),
+  installApk: () => {},
+  shell: () => JSON.stringify({ output: 'Chế độ xem trước web — Shell chỉ chạy trên Android.', cwd: '/', code: 0 }),
+  setTorch: () => false,
+  isTorchOn: () => false,
+  getVolumes: () => JSON.stringify({ music: {current:8,max:15}, ring: {current:5,max:15}, alarm: {current:10,max:15}, notification: {current:5,max:15} }),
+  setVolume: () => {},
+  setBlueLightFilter: () => {},
+  getBlueLightFilter: () => JSON.stringify({enabled:false,alpha:30,warmth:70}),
+  getSystemInfo: () => JSON.stringify({model:'Demo Device',android:'Android',abi:'arm64-v8a',ramTotalMB:4096,ramFreeMB:2048,storageTotalGB:'128',storageFreeGB:'64',batteryPct:80,batteryTempC:32,charging:false,screen:'1080x2400',network:'Wi-Fi'}),
+  getInstalledApps: () => '[]',
+  launchApp: () => {},
+  getContacts: () => JSON.stringify({error:'',items:[]}),
+  dialNumber: p => window.open('tel:' + p),
+  listFiles: () => JSON.stringify({cwd:'/',parent:'',items:[],error:''}),
+  readFileText: () => '',
+  writeFileText: () => true,
+  listCustomApplets: () => '[]',
+  saveCustomApplet: (id) => id || 'demo',
+  deleteCustomApplet: () => true,
+  getAppletHtml: () => '',
+  getSettings: () => JSON.stringify({autoDockSec:10,bubbleSizeDp:44,windowAlpha:0.97,autoMinWindows:false}),
+  updateSettings: () => {}
+};
+function loadJSON(key, def) {
+  try { const r = FB.loadData(key); return r ? JSON.parse(r) : def; } catch(e) { return def; }
+}
+function saveJSON(key, val) {
+  try { FB.saveData(key, JSON.stringify(val)); } catch(e) {}
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+<script src="apps_productivity.js"></script>
+<script src="apps_media_utils.js"></script>
+<script src="apps_power.js"></script>
+<script src="apps_extra_tools.js"></script>
+<script src="apps_v4_suite.js"></script>
+<script>
+(function() {
+  const params = new URLSearchParams(location.search);
+  const appId = params.get('app') || 'notes';
+  const root = document.getElementById('app');
+  const fn = window.APPS[appId];
+  if (fn) {
+    try { fn(root); }
+    catch(err) {
+      root.innerHTML = '<div class="card"><b>Lỗi tải ứng dụng:</b> ' + esc(err.message) + '</div>';
+    }
+  } else {
+    root.innerHTML = '<div class="card center">Không tìm thấy module: <b>' + esc(appId) + '</b></div>';
+  }
+})();
+</script>
+</body>
+</html>

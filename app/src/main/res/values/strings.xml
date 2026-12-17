@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FloatBox Pro</string>
+    <string name="notif_channel_name">Cửa sổ nổi FloatBox</string>
+    <string name="notif_title">FloatBox Pro đang chạy</string>
+    <string name="notif_text">Chạm để mở menu hoặc tùy chỉnh cửa sổ nổi</string>
+    <string name="autoclick_desc">Cho phép FloatBox Pro thực hiện tự động nhấn (Auto Click) theo tọa độ bạn chọn.</string>
+</resources>
