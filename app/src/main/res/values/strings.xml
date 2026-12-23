@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RBL AFK Lite</string>
+    <string name="web_login_title">Đăng nhập Roblox</string>
+    <string name="notif_channel_name">Giám sát treo Roblox</string>
+</resources>
