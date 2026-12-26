@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nexus Studio v6.0</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg: #111317;
+      --surface: #1a1d24;
+      --surface-2: #222630;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f4f6;
+      --muted: #8f96a3;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+      overflow: hidden;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .card { background: var(--surface); border: 1px solid var(--border); }
+    .surface-2 { background: var(--surface-2); border: 1px solid var(--border); }
+    .accent-btn { background: linear-gradient(135deg, #10b981, #059669); color: #041d15; font-weight: 700; }
+    .accent-btn:active { transform: scale(0.98); }
+
+    .side-btn { color: var(--muted); transition: 0.15s ease; }
+    .side-btn.active { background: rgba(16, 185, 129, 0.14); color: #34d399; }
+    .side-btn:hover:not(.active) { background: rgba(255, 255, 255, 0.04); color: #e5e7eb; }
+    .mob-btn { color: #8f96a3; transition: 0.15s ease; }
+    .mob-btn.active { color: #34d399; }
+    .mob-btn.active .mob-pill { background: rgba(16, 185, 129, 0.16); }
+
+    /* Keep MCP Bridge exact Ro-Studio styling */
+    .panel { background: #12151e; border: 1px solid #242938; }
+    .elev { background: #1b2030; border: 1px solid #2b3246; }
+    .accent-bg { background: #6366f1; color: #fff; }
+    .subtab-btn.active { background: #1b2030; color: #f8fafc; border-color: #2b3246; }
+    .pill-btn.active { background: #f8fafc; color: #0f172a; border-color: #f8fafc; }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 78px;
+      transform: translateX(-50%) translateY(14px);
+      background: #1f2937;
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #f9fafb;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 150;
+      white-space: nowrap;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: rgba(16, 185, 129, 0.6); }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+  </style>
+</head>
+<body class="flex h-full w-full overflow-hidden">
+
+  <!-- Desktop Sidebar (4 clean tabs) -->
+  <aside class="hidden lg:flex flex-col w-60 shrink-0 h-full bg-[#151820] border-r border-white/10 p-4 gap-4">
+    <div class="flex items-center gap-3 px-2 pt-1">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center text-[#051d12] font-black text-base shadow">N</div>
+      <div class="min-w-0">
+        <div class="text-sm font-bold text-white">Nexus Studio</div>
+        <div class="text-[11px] text-zinc-400">Edit · Build · MCP · Git</div>
+      </div>
+    </div>
+
+    <nav id="desktop-nav" class="flex flex-col gap-1">
+      <button data-nav="apkedit" class="side-btn active flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-left">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        <span>Edit APK / JAR</span>
+      </button>
+      <button data-nav="build" class="side-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-left">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span>Build</span>
+      </button>
+      <button data-nav="mcp" class="side-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-left">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+        <span>MCP Bridge</span>
+      </button>
+      <button data-nav="github" class="side-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-left">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>
+        <span>GitHub</span>
+      </button>
+    </nav>
+
+    <div class="mt-auto card rounded-2xl p-3 space-y-2 text-xs">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Trạng thái</div>
+      <div class="flex items-center justify-between"><span class="text-zinc-400">Tệp Build chờ đẩy</span><span id="side-bd-count" class="font-semibold text-emerald-400">0</span></div>
+      <div class="flex items-center justify-between"><span class="text-zinc-400">GitHub</span><span id="side-gh-status" class="font-semibold text-zinc-400">Offline</span></div>
+      <div class="flex items-center justify-between"><span class="text-zinc-400">MCP</span><span id="side-mcp-status" class="font-semibold text-emerald-400">ONLINE</span></div>
+    </div>
+  </aside>
+
+  <div class="flex-1 flex flex-col min-w-0 h-full">
+    <input id="apkedit-file-input" type="file" class="hidden" />
+    <input id="bd-file-input" type="file" multiple class="hidden" />
+
+    <main class="flex-1 min-h-0 relative overflow-hidden">
+
+      <!-- ================= 1. EDIT APK / JAR — AI CHAT + STREAMING NATIVE ZIP ================= -->
+      <section id="view-apkedit" class="app-view h-full flex flex-col overflow-hidden bg-[#111317]">
+        <header class="h-14 px-3.5 border-b border-white/10 bg-[#151820] flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <h1 class="text-sm font-bold text-white truncate">Edit APK / JAR · AI Chat</h1>
+            <p id="ae-subtitle" class="text-[11px] text-zinc-400 truncate">Chưa nạp gói nào</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="ae-btn-toggle-files" class="h-9 px-2.5 rounded-xl surface-2 text-xs font-semibold text-zinc-200">Tệp (<span id="ae-stat-total">0</span>)</button>
+            <button id="ae-btn-upload" class="h-9 px-3 rounded-xl surface-2 text-xs font-semibold text-emerald-300">+ Nạp</button>
+            <button id="ae-btn-export" class="h-9 px-3 rounded-xl accent-btn text-xs">Xuất</button>
+          </div>
+        </header>
+
+        <!-- Collapsible Icon File List -->
+        <div id="ae-files-drawer" class="hidden shrink-0 max-h-64 flex flex-col border-b border-white/10 bg-[#17191e]">
+          <div class="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-white/5">
+            <div class="flex items-center gap-2 text-[11px] text-zinc-400">
+              <span>DEX: <b id="ae-stat-dex" class="text-amber-300">0</b></span>
+              <span>XML: <b id="ae-stat-xml" class="text-cyan-300">0</b></span>
+              <span>SO: <b id="ae-stat-so" class="text-rose-300">0</b></span>
+            </div>
+            <input id="ae-file-filter" type="text" placeholder="Lọc tên tệp..." class="w-36 sm:w-48 h-7 rounded-lg bg-[#0e1015] border border-white/10 px-2.5 text-[11px] text-white" />
+          </div>
+          <div id="ae-file-list" class="flex-1 min-h-0 overflow-y-auto divide-y divide-white/5">
+            <div class="p-4 text-center text-xs text-zinc-400">Chưa có gói nào. Bấm <b>+ Nạp</b> để chọn file .apk / .jar / .zip.</div>
+          </div>
+        </div>
+
+        <!-- Full AI Chat Thread -->
+        <div id="ae-chat-messages" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-3 bg-[#111317]">
+          <div class="flex justify-start">
+            <div class="max-w-[88%] rounded-2xl rounded-tl-md bg-[#1a1d24] border border-white/10 px-4 py-3 text-[13px] leading-relaxed text-zinc-200">
+              <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">Nexus AI · MCP Bridge</div>
+              Bấm <b>+ Nạp</b> để chọn file <b>.apk / .jar / .zip</b> (bản APK mới đọc thẳng qua bộ nhớ đệm Android nên mở mượt cả file nặng như Minecraft APK). Nạp xong bạn nhắn trực tiếp tại đây để giải mã Manifest, dump chuỗi, tìm file .so/.dex hoặc tạo hook Frida.
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Bottom Chat Input Bar -->
+        <div class="p-3 border-t border-white/10 bg-[#151820] shrink-0">
+          <div class="flex items-center gap-2">
+            <input id="ae-chat-input" type="text" placeholder="Nhắn lệnh cho AI (vd: giải mã manifest, tìm .so, dump strings, hook...)" class="flex-1 h-11 rounded-full bg-[#0e1015] border border-white/15 px-4 text-[13px] text-white placeholder-zinc-500" />
+            <button id="ae-chat-send" class="h-11 w-11 rounded-full accent-btn flex items-center justify-center shrink-0" title="Gửi">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 2. BUILD (UPLOAD / REPLACE FILES → AUTO-BUILD ON GITHUB) ================= -->
+      <section id="view-build" class="app-view hidden h-full flex flex-col overflow-hidden bg-[#111317]">
+        <header class="h-14 px-4 border-b border-white/10 bg-[#151820] flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <h1 class="text-sm font-bold text-white truncate">Build · Tải lên &amp; Thay thế</h1>
+            <p id="bd-repo-sub" class="text-[11px] text-zinc-400 truncate mono">Chưa chọn repo GitHub</p>
+          </div>
+          <button id="bd-btn-push" class="h-9 px-4 rounded-xl accent-btn text-xs shrink-0">Đẩy &amp; Build</button>
+        </header>
+
+        <div class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+          <!-- Upload / Replace Card -->
+          <button id="bd-btn-upload" class="w-full rounded-2xl p-4 flex items-center justify-between gap-3 bg-gradient-to-r from-emerald-500/15 via-cyan-500/10 to-transparent border border-emerald-500/30 hover:border-emerald-400/60 transition text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-white truncate">Chọn tệp để tải lên / thay thế</div>
+                <div class="text-xs text-zinc-400 truncate">Hỗ trợ .zip dự án (tự giải nén ghi đè) hoặc tệp lẻ</div>
+              </div>
+            </div>
+            <span class="px-3 py-1.5 rounded-full bg-emerald-500 text-[#051d12] text-xs font-bold shrink-0">+ Tệp</span>
+          </button>
+
+          <!-- Staged Files List -->
+          <div class="card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white uppercase tracking-wider">Tệp chờ đẩy / thay thế (<span id="bd-staged-count">0</span>)</span>
+              <button id="bd-btn-clear-staged" class="px-2.5 py-1 rounded-lg surface-2 text-[11px] text-rose-400">Xóa hết</button>
+            </div>
+            <div id="bd-staged-list" class="bg-[#0b0d11] border border-white/10 rounded-xl divide-y divide-white/5 max-h-60 overflow-y-auto text-xs text-zinc-400">
+              <div class="p-4 text-center">Chưa có tệp nào. Bấm nút <b>+ Tệp</b> ở trên để chọn file cần thêm hoặc thay thế trên GitHub.</div>
+            </div>
+          </div>
+
+          <!-- Push / Build Log -->
+          <div class="card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white uppercase tracking-wider">Nhật ký tải lên &amp; Build</span>
+              <button id="bd-btn-clear-log" class="px-2.5 py-1 rounded-lg surface-2 text-[11px] text-zinc-300">Xóa log</button>
+            </div>
+            <pre id="bd-log" class="bg-[#0b0d11] border border-white/10 rounded-xl p-3 mono text-[11px] text-sky-300 whitespace-pre-wrap max-h-64 overflow-y-auto">Kết nối GitHub & chọn Repo ở tab GitHub. Tệp cùng đường dẫn trên Repo sẽ tự động được thay thế để GitHub Actions tự build lại.</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 3. MCP STUDIO BRIDGE (EXACT RO-STUDIO DESIGN) ================= -->
+      <section id="view-mcp" class="app-view hidden h-full overflow-y-auto p-3 sm:p-5 bg-[#111317]">
+        <div class="max-w-3xl mx-auto panel rounded-2xl overflow-hidden shadow-2xl border border-slate-700/80">
+          <div class="px-4 sm:px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-[#141824]">
+            <h2 class="text-sm sm:text-base font-bold text-slate-100">MCP Studio Bridge</h2>
+            <button id="btn-bridge-toggle" class="px-3 py-1.5 rounded-lg elev text-xs font-medium text-slate-200">Turn Off</button>
+          </div>
+          <div class="px-4 sm:px-5 py-3 border-b border-slate-800/80 bg-[#10141e] flex flex-wrap items-center gap-2">
+            <span id="bridge-status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span id="bridge-status-text">ONLINE</span>
+            </span>
+            <span id="bridge-addr-pill" class="mono px-2.5 py-1 rounded-full text-[11px] bg-slate-900 text-slate-400 border border-slate-800">127.0.0.1:44755</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] bg-slate-900 text-slate-400 border border-slate-800">Relay Template</span>
+          </div>
+          <div class="px-4 sm:px-5 pt-3 flex items-center gap-2 border-b border-slate-800 bg-[#111520]">
+            <button data-subtab="connect" class="subtab-btn active px-4 py-2 rounded-t-lg text-xs font-semibold border border-b-0 border-transparent text-slate-300">Connect</button>
+            <button data-subtab="settings" class="subtab-btn px-4 py-2 rounded-t-lg text-xs font-semibold border border-b-0 border-transparent text-slate-400">Settings</button>
+            <button data-subtab="activity" class="subtab-btn px-4 py-2 rounded-t-lg text-xs font-semibold border border-b-0 border-transparent text-slate-400">Activity</button>
+          </div>
+          <div id="subtab-connect" class="mcp-subtab p-4 sm:p-5 space-y-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-200">Permanent Relay URL</span>
+                <div class="flex gap-1.5">
+                  <button id="btn-toggle-relay" class="px-2.5 py-1 rounded-md elev text-[11px] text-slate-200">Show</button>
+                  <button id="btn-copy-relay" class="px-3 py-1 rounded-md bg-slate-100 text-[11px] font-semibold text-slate-900">Copy Relay URL</button>
+                </div>
+              </div>
+              <div id="relay-url-display" class="mono text-xs bg-[#0b0e14] border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200 break-all"></div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-200">Connect Code</span>
+                <div class="flex gap-1.5">
+                  <button id="btn-toggle-code" class="px-2.5 py-1 rounded-md elev text-[11px] text-slate-200">Show</button>
+                  <button id="btn-copy-connect-code" class="px-2.5 py-1 rounded-md elev text-[11px] text-slate-200">Copy Code</button>
+                  <button id="btn-regen-code" class="px-2.5 py-1 rounded-md elev text-[11px] text-amber-300">Regenerate</button>
+                </div>
+              </div>
+              <div id="connect-code-display" class="mono text-xs bg-[#0b0e14] border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200 break-all"></div>
+            </div>
+            <div class="space-y-2.5 pt-2 border-t border-slate-800">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-200">Client Setup</span>
+                <div class="flex gap-1.5" id="client-pills">
+                  <button data-client="claude" class="pill-btn active px-3 py-1 rounded-full text-[11px] font-semibold border border-slate-600">Claude</button>
+                  <button data-client="chatgpt" class="pill-btn px-3 py-1 rounded-full text-[11px] font-semibold border border-slate-600">ChatGPT</button>
+                  <button data-client="json" class="pill-btn px-3 py-1 rounded-full text-[11px] font-semibold border border-slate-600">CLI / JSON</button>
+                </div>
+              </div>
+              <p id="client-setup-instruction" class="text-xs text-slate-300"></p>
+              <div class="bg-[#0b0e14] border border-slate-800 rounded-lg p-3 space-y-2">
+                <div class="flex justify-between"><span class="text-[11px] text-slate-400">Snippet</span><button id="btn-copy-snippet" class="px-2.5 py-1 rounded bg-slate-800 text-[11px] text-indigo-300">Copy Snippet</button></div>
+                <pre id="client-snippet" class="mono text-[11px] text-emerald-300 overflow-x-auto whitespace-pre-wrap"></pre>
+              </div>
+            </div>
+          </div>
+          <div id="subtab-settings" class="mcp-subtab hidden p-4 space-y-3">
+            <input id="cfg-relay-base" type="text" class="w-full bg-[#0b0e14] border border-slate-700 rounded-lg px-3 py-2 mono text-xs" value="https://nexus-mcp-relay.your-subdomain.workers.dev" />
+            <div class="grid grid-cols-2 gap-3">
+              <input id="cfg-local-addr" type="text" class="w-full bg-[#0b0e14] border border-slate-700 rounded-lg px-3 py-2 mono text-xs" value="127.0.0.1:44755" />
+              <input id="cfg-server-name" type="text" class="w-full bg-[#0b0e14] border border-slate-700 rounded-lg px-3 py-2 mono text-xs" value="nexus-studio" />
+            </div>
+            <button id="btn-save-bridge-cfg" class="px-4 py-2 rounded-lg accent-bg text-xs font-semibold">Lưu cấu hình</button>
+          </div>
+          <div id="subtab-activity" class="mcp-subtab hidden p-4 space-y-3">
+            <div class="flex gap-2">
+              <select id="mcp-tool-select" class="flex-1 bg-[#0b0e14] border border-slate-700 rounded-lg px-2.5 py-2 text-xs"><option value="tools/list">tools/list</option><option value="list_files">list_files</option></select>
+              <button id="btn-mcp-call" class="px-3 py-2 rounded-lg accent-bg text-xs font-semibold">Chạy</button>
+            </div>
+            <pre id="mcp-output" class="bg-[#090c12] border border-slate-800 rounded-lg p-3 mono text-[11px] text-emerald-300">{ "status": "ready" }</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 4. GITHUB CONNECT & REPO PICKER ================= -->
+      <section id="view-github" class="app-view hidden h-full flex flex-col overflow-hidden bg-[#111317]">
+        <header class="h-14 px-4 border-b border-white/10 bg-[#151820] flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <h1 class="text-sm font-bold text-white">GitHub</h1>
+            <p id="gh-header-sub" class="text-[11px] text-zinc-400">Chưa kết nối tài khoản</p>
+          </div>
+          <span id="gh-conn-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-800 text-zinc-400">Offline</span>
+        </header>
+
+        <div class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+          <div class="max-w-2xl mx-auto space-y-4">
+            <div class="card rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-bold text-white uppercase tracking-wider">Personal Access Token (PAT)</div>
+                <button id="gh-btn-toggle-key" class="px-2.5 py-1 rounded-lg surface-2 text-[11px] text-zinc-200">Hiện key</button>
+              </div>
+              <input id="gh-token" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx hoặc github_pat_..." class="w-full h-11 rounded-xl bg-[#0e1015] border border-white/10 px-3.5 mono text-xs text-white" />
+              <div class="flex gap-2">
+                <button id="gh-btn-connect" class="flex-1 h-10 rounded-xl accent-btn text-xs">Kết nối &amp; Tải danh sách Repo</button>
+                <button id="gh-btn-disconnect" class="h-10 px-4 rounded-xl surface-2 text-xs text-rose-400 font-semibold">Ngắt</button>
+              </div>
+              <div id="gh-account-card" class="hidden p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-3">
+                <img id="gh-avatar" src="" alt="" class="w-10 h-10 rounded-full border border-emerald-400/40" />
+                <div class="min-w-0">
+                  <div id="gh-username" class="text-sm font-bold text-white truncate"></div>
+                  <div id="gh-meta" class="text-[11px] text-emerald-300 truncate"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-bold text-white uppercase tracking-wider">Chọn Repository</div>
+                <button id="gh-btn-reload-repos" class="px-2.5 py-1 rounded-lg surface-2 text-[11px] text-emerald-300">↻ Tải lại</button>
+              </div>
+              <select id="gh-repo-select" class="w-full h-11 rounded-xl bg-[#0e1015] border border-white/10 px-3 text-xs text-white">
+                <option value="">-- Kết nối để tải danh sách repo --</option>
+              </select>
+              <input id="gh-branch" type="text" value="main" placeholder="Nhánh (vd: main)" class="w-full h-10 rounded-xl bg-[#0e1015] border border-white/10 px-3 mono text-xs text-white" />
+              <div class="pt-3 border-t border-white/10 space-y-2">
+                <div class="text-xs font-semibold text-zinc-300">Hoặc tạo Repository mới</div>
+                <div class="flex gap-2">
+                  <input id="gh-new-repo-name" type="text" placeholder="ten-repo-moi" class="flex-1 h-10 rounded-xl bg-[#0e1015] border border-white/10 px-3 mono text-xs text-white" />
+                  <button id="gh-btn-create-repo" class="h-10 px-4 rounded-xl bg-sky-500/20 border border-sky-500/35 text-sky-300 text-xs font-bold shrink-0">+ Tạo Repo</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card rounded-2xl p-4 space-y-2">
+              <div class="text-xs font-bold text-white uppercase tracking-wider">Nhật ký GitHub</div>
+              <pre id="gh-log" class="bg-[#0b0d11] border border-white/10 rounded-xl p-3 mono text-[11px] text-zinc-300 whitespace-pre-wrap max-h-48 overflow-y-auto">Nhập PAT có quyền repo rồi bấm "Kết nối & Tải danh sách Repo".</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar (4 clean tabs) -->
+    <nav id="mobile-nav" class="lg:hidden h-16 shrink-0 bg-[#151820] border-t border-white/10 grid grid-cols-4 px-2">
+      <button data-nav="apkedit" class="mob-btn active flex flex-col items-center justify-center gap-0.5">
+        <span class="mob-pill px-4 py-1 rounded-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></span>
+        <span class="text-[10px] font-semibold">Edit</span>
+      </button>
+      <button data-nav="build" class="mob-btn flex flex-col items-center justify-center gap-0.5">
+        <span class="mob-pill px-4 py-1 rounded-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></span>
+        <span class="text-[10px] font-semibold">Build</span>
+      </button>
+      <button data-nav="mcp" class="mob-btn flex flex-col items-center justify-center gap-0.5">
+        <span class="mob-pill px-4 py-1 rounded-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></span>
+        <span class="text-[10px] font-semibold">MCP</span>
+      </button>
+      <button data-nav="github" class="mob-btn flex flex-col items-center justify-center gap-0.5">
+        <span class="mob-pill px-4 py-1 rounded-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></span>
+        <span class="text-[10px] font-semibold">GitHub</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Text / Code / AXML Viewer Modal -->
+  <div id="za-viewer-bg" class="hidden fixed inset-0 bg-[#121316] z-50 flex-col">
+    <div class="h-14 px-3 bg-[#1a1d24] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="za-viewer-close" class="px-3 py-1.5 rounded-lg surface-2 text-xs font-semibold">← Đóng</button>
+        <span id="za-viewer-name" class="text-xs font-bold truncate mono"></span>
+      </div>
+      <button id="za-viewer-save" class="px-3.5 py-1.5 rounded-lg accent-btn text-xs">Lưu</button>
+    </div>
+    <textarea id="za-viewer-area" spellcheck="false" class="flex-1 min-h-0 w-full bg-[#0e1014] text-zinc-100 mono text-xs leading-relaxed p-4 border-0 resize-none"></textarea>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const HAS_NATIVE_FS = typeof window.NexusFS !== "undefined";
+
+    function genToken(p) {
+      const c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      let o = p + "_";
+      for (let i = 0; i < 40; i++) o += c[Math.floor(Math.random() * c.length)];
+      return o;
+    }
+
+    function decodeBinaryAXML(buf) {
+      const dv = new DataView(buf);
+      if (dv.byteLength < 8 || dv.getUint16(0, true) !== 0x0003) return null;
+      if (dv.getUint16(8, true) !== 0x0001) return null;
+      const stringCount = dv.getUint32(16, true);
+      const flags = dv.getUint32(24, true);
+      const stringsStart = 8 + dv.getUint32(28, true);
+      const isUtf8 = (flags & (1 << 8)) !== 0;
+      const strings = [];
+      for (let i = 0; i < Math.min(stringCount, 700); i++) {
+        const offPos = 36 + i * 4;
+        if (offPos + 4 > dv.byteLength) break;
+        let pos = stringsStart + dv.getUint32(offPos, true);
+        if (pos + 2 >= dv.byteLength) continue;
+        try {
+          if (isUtf8) {
+            let l1 = dv.getUint8(pos++); if (l1 & 0x80) l1 = ((l1 & 0x7f) << 8) | dv.getUint8(pos++);
+            let l2 = dv.getUint8(pos++); if (l2 & 0x80) l2 = ((l2 & 0x7f) << 8) | dv.getUint8(pos++);
+            strings.push(new TextDecoder("utf-8").decode(new Uint8Array(buf, pos, Math.min(l2, dv.byteLength - pos))));
+          } else {
+            let l = dv.getUint16(pos, true); pos += 2;
+            if (l & 0x8000) { l = ((l & 0x7fff) << 16) | dv.getUint16(pos, true); pos += 2; }
+            strings.push(new TextDecoder("utf-16le").decode(new Uint8Array(buf, pos, Math.min(l * 2, dv.byteLength - pos))));
+          }
+        } catch (_) {}
+      }
+      const clean = strings.filter(s => s && s.trim() && !/[\u0000-\u0008]/.test(s));
+      return `<!-- ĐÃ GIẢI MÃ TỪ ANDROID BINARY XML (AXML) -->\n<!-- Tổng cộng ${clean.length} chuỗi đọc được -->\n\n` + clean.map((s, i) => `[${i}] ${s}`).join("\n");
+    }
+
+    const state = {
+      view: "apkedit",
+      // Edit APK/JAR
+      aeNativePath: "",
+      aeName: "",
+      aeZip: null,
+      aeFiles: {},
+      aeSizes: {},
+      aeEntries: [],
+      viewerKey: "",
+      // Build staged files (path -> { base64, size })
+      staged: {},
+      // MCP
+      bridgeOnline: true,
+      relayBase: "https://nexus-mcp-relay.your-subdomain.workers.dev",
+      localAddr: "127.0.0.1:44755",
+      serverName: "nexus-studio",
+      connectCode: genToken("nx"),
+      showRelay: false,
+      showCode: false,
+      activeClient: "claude",
+      // GitHub
+      ghToken: "",
+      ghUser: null,
+      ghRepos: [],
+      ghRepo: "",
+      ghBranch: "main"
+    };
+
+    try {
+      const savedTok = localStorage.getItem("nexus_gh_tok");
+      if (savedTok) { state.ghToken = savedTok; document.getElementById("gh-token").value = savedTok; }
+    } catch (_) {}
+
+    let toastT = null;
+    function toast(m) {
+      const el = document.getElementById("toast");
+      el.textContent = m; el.classList.add("show");
+      clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2300);
+    }
+    function copyText(t) {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => toast("Đã copy")).catch(() => fbCopy(t));
+      else fbCopy(t);
+    }
+    function fbCopy(t) {
+      const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select();
+      try { document.execCommand("copy"); toast("Đã copy"); } catch (_) {}
+      document.body.removeChild(a);
+    }
+    function dlBlob(n, c, m) {
+      const b = c instanceof Blob ? c : new Blob([c], { type: m });
+      const u = URL.createObjectURL(b);
+      const a = document.createElement("a"); a.href = u; a.download = n; document.body.appendChild(a); a.click();
+      document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(u), 1000);
+    }
+    function esc(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    function fmtBytes(n) {
+      if (!n && n !== 0) return "";
+      if (n < 1024) return n + " B";
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+      return (n / (1024 * 1024)).toFixed(2) + " MB";
+    }
+    function b64ToUint8(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+    function uint8ToB64(bytes) {
+      let bin = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(bin);
+    }
+    function fileIconMeta(name) {
+      const ext = (name.split(".").pop() || "").toLowerCase();
+      if (["apk", "aab"].includes(ext)) return { bg: "#2e7d32", lbl: "APK" };
+      if (["zip", "rar", "7z", "mcpack"].includes(ext)) return { bg: "#6d4c41", lbl: ext.toUpperCase().slice(0, 4) };
+      if (["jar", "dex", "class"].includes(ext)) return { bg: "#e65100", lbl: ext.toUpperCase().slice(0, 4) };
+      if (["xml", "html", "yml", "yaml"].includes(ext)) return { bg: "#0277bd", lbl: ext.toUpperCase().slice(0, 4) };
+      if (["js", "ts", "json"].includes(ext)) return { bg: "#f9a825", lbl: ext.toUpperCase().slice(0, 4) };
+      if (["java", "kt", "py", "c", "cpp", "smali"].includes(ext)) return { bg: "#5e35b1", lbl: ext.toUpperCase().slice(0, 4) };
+      if (["so"].includes(ext)) return { bg: "#c62828", lbl: "SO" };
+      if (["png", "jpg", "jpeg", "webp"].includes(ext)) return { bg: "#00838f", lbl: "IMG" };
+      return { bg: "#455a64", lbl: (ext || "TXT").toUpperCase().slice(0, 4) };
+    }
+
+    function updateSideStatus() {
+      document.getElementById("side-bd-count").textContent = Object.keys(state.staged).length;
+      document.getElementById("side-gh-status").textContent = state.ghUser ? state.ghUser.login : "Offline";
+      document.getElementById("side-gh-status").className = state.ghUser ? "font-semibold text-emerald-400" : "font-semibold text-zinc-400";
+      document.getElementById("side-mcp-status").textContent = state.bridgeOnline ? "ONLINE" : "OFFLINE";
+      document.getElementById("bd-repo-sub").textContent = state.ghRepo ? `${state.ghRepo} (${state.ghBranch})` : "Chưa chọn repo GitHub";
+    }
+
+    function switchView(v) {
+      state.view = v;
+      document.querySelectorAll(".app-view").forEach(el => el.classList.toggle("hidden", el.id !== `view-${v}`));
+      document.querySelectorAll("#desktop-nav [data-nav], #mobile-nav [data-nav]").forEach(b => b.classList.toggle("active", b.dataset.nav === v));
+      if (v === "mcp") renderBridgeUI();
+      if (v === "build") renderStagedList();
+      updateSideStatus();
+    }
+    document.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => switchView(b.dataset.nav)));
+
+    // Native file pick callback from MainActivity.java (streaming to cacheDir -> zero RAM overflow!)
+    window.onNativeFilePicked = (cachePath, displayName, size, target) => {
+      if (target === "edit") {
+        loadNativeArchiveIntoEdit(cachePath, displayName, size);
+      }
+    };
+    window.onNativeFilePickError = msg => {
+      addChatMsg("ai", "Lỗi mở tệp từ Android: " + msg);
+      toast("Lỗi mở tệp");
+    };
+
+    // ================= 1. EDIT APK / JAR AI CHAT =================
+    function addChatMsg(role, text) {
+      const box = document.getElementById("ae-chat-messages");
+      const wrap = document.createElement("div");
+      wrap.className = `flex ${role === "user" ? "justify-end" : "justify-start"}`;
+      const bubble = document.createElement("div");
+      bubble.className = role === "user"
+        ? "max-w-[85%] rounded-2xl rounded-tr-md bg-emerald-600 text-white px-4 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap shadow"
+        : "max-w-[90%] rounded-2xl rounded-tl-md bg-[#1a1d24] border border-white/10 px-4 py-3 text-[13px] leading-relaxed text-zinc-200 whitespace-pre-wrap shadow";
+      bubble.textContent = text;
+      wrap.appendChild(bubble);
+      box.appendChild(wrap);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function updateAeStats() {
+      let dex = 0, xml = 0, so = 0;
+      state.aeEntries.forEach(rel => {
+        if (/\.(dex|class)$/i.test(rel)) dex++;
+        if (/\.xml$/i.test(rel)) xml++;
+        if (/\.so$/i.test(rel)) so++;
+      });
+      document.getElementById("ae-stat-total").textContent = state.aeEntries.length;
+      document.getElementById("ae-stat-dex").textContent = dex;
+      document.getElementById("ae-stat-xml").textContent = xml;
+      document.getElementById("ae-stat-so").textContent = so;
+    }
+
+    function loadNativeArchiveIntoEdit(path, name, size) {
+      if (!HAS_NATIVE_FS || typeof window.NexusFS.listZipEntries !== "function") {
+        return addChatMsg("ai", "Cần cài bản APK v6.0 để đọc trực tiếp file nặng qua ZipFile gốc.");
+      }
+      let parsed;
+      try { parsed = JSON.parse(window.NexusFS.listZipEntries(path)); } catch (e) { parsed = { ok: false, error: e.message }; }
+      if (!parsed.ok) {
+        return addChatMsg("ai", "Không đọc được gói nén: " + (parsed.error || "File hỏng hoặc không phải định dạng ZIP/APK/JAR"));
+      }
+      state.aeNativePath = path;
+      state.aeName = name;
+      state.aeZip = null;
+      state.aeFiles = {};
+      state.aeSizes = {};
+      state.aeEntries = (parsed.items || []).map(it => { state.aeSizes[it.name] = it.size; return it.name; });
+      document.getElementById("ae-subtitle").textContent = `${name} (${fmtBytes(size)}) · ${state.aeEntries.length} tệp`;
+      updateAeStats();
+      renderAeFileList();
+      document.getElementById("ae-files-drawer").classList.remove("hidden");
+      addChatMsg("ai", `Đã nạp trực tiếp ${name} (${fmtBytes(size)}) với ${state.aeEntries.length} tệp (đọc thẳng từ bộ nhớ đệm bằng ZipFile gốc nên không còn lỗi corrupted zip / tràn RAM). Bạn muốn mình giải mã Manifest, dump chuỗi hay tìm file nào?`);
+      toast(`Đã nạp ${name}`);
+    }
+
+    async function loadApkEditFileWeb(file) {
+      try {
+        state.aeNativePath = "";
+        state.aeName = file.name;
+        state.aeZip = await JSZip.loadAsync(file);
+        state.aeEntries = [];
+        state.aeFiles = {};
+        state.aeSizes = {};
+        state.aeZip.forEach((rel, en) => {
+          if (en.dir) return;
+          state.aeEntries.push(rel);
+          state.aeSizes[rel] = en._data?.uncompressedSize || 0;
+        });
+        document.getElementById("ae-subtitle").textContent = `${file.name} (${fmtBytes(file.size)}) · ${state.aeEntries.length} tệp`;
+        updateAeStats();
+        renderAeFileList();
+        document.getElementById("ae-files-drawer").classList.remove("hidden");
+        addChatMsg("ai", `Đã nạp gói ${file.name} (${fmtBytes(file.size)}) với ${state.aeEntries.length} tệp.`);
+        toast(`Đã nạp ${file.name}`);
+      } catch (err) {
+        addChatMsg("ai", `Không thể đọc ${file.name} bằng trình duyệt (${err.message}). File APK/ZIP lớn (như Minecraft) cần mở trong bản APK v6.0 đã cài để dùng ZipFile gốc của Android.`);
+        toast("Lỗi đọc tệp nén");
+      }
+    }
+
+    async function readAeEntryBytes(rel) {
+      if (state.aeNativePath && HAS_NATIVE_FS && typeof window.NexusFS.readZipEntryBase64 === "function") {
+        const b64 = window.NexusFS.readZipEntryBase64(state.aeNativePath, rel);
+        return b64 ? b64ToUint8(b64).buffer : null;
+      }
+      if (state.aeZip) {
+        const en = state.aeZip.file(rel);
+        return en ? await en.async("arraybuffer") : null;
+      }
+      return null;
+    }
+
+    function renderAeFileList() {
+      const box = document.getElementById("ae-file-list");
+      const q = (document.getElementById("ae-file-filter").value || "").trim().toLowerCase();
+      if (!state.aeEntries.length) {
+        box.innerHTML = `<div class="p-4 text-center text-xs text-zinc-400">Chưa có gói nào. Bấm <b>+ Nạp</b> để chọn file .apk / .jar / .zip.</div>`;
+        return;
+      }
+      const list = state.aeEntries.filter(p => !q || p.toLowerCase().includes(q)).slice(0, 250);
+      box.innerHTML = "";
+      list.forEach(rel => {
+        const name = rel.split("/").pop();
+        const meta = fileIconMeta(name);
+        const sz = state.aeSizes[rel] ? fmtBytes(state.aeSizes[rel]) : "";
+        const row = document.createElement("button");
+        row.className = "w-full px-3 py-2 flex items-center justify-between gap-2.5 text-left hover:bg-white/5";
+        row.innerHTML = `<div class="flex items-center gap-2.5 min-w-0"><div class="w-8 h-8 rounded-lg flex items-center justify-center text-[9px] font-extrabold text-white shrink-0" style="background:${meta.bg}">${esc(meta.lbl)}</div><div class="min-w-0"><div class="text-xs font-medium text-zinc-100 truncate">${esc(name)}</div><div class="text-[10px] text-zinc-500 truncate mono">${esc(rel)}${sz ? " · " + sz : ""}</div></div></div><span class="text-[10px] text-emerald-400 font-semibold shrink-0">Mở</span>`;
+        row.onclick = async () => {
+          const ab = await readAeEntryBytes(rel);
+          if (!ab) return toast("Không đọc được nội dung tệp");
+          const axml = /\.xml$/i.test(rel) ? decodeBinaryAXML(ab) : null;
+          const txt = state.aeFiles[rel] !== undefined ? state.aeFiles[rel] : (axml || new TextDecoder("utf-8", { fatal: false }).decode(ab));
+          state.viewerKey = rel;
+          document.getElementById("za-viewer-name").textContent = rel;
+          document.getElementById("za-viewer-area").value = txt;
+          const v = document.getElementById("za-viewer-bg"); v.classList.remove("hidden"); v.classList.add("flex");
+        };
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById("za-viewer-close").onclick = () => {
+      const v = document.getElementById("za-viewer-bg"); v.classList.add("hidden"); v.classList.remove("flex");
+    };
+    document.getElementById("za-viewer-save").onclick = () => {
+      if (state.viewerKey) {
+        state.aeFiles[state.viewerKey] = document.getElementById("za-viewer-area").value;
+        addChatMsg("ai", `Đã lưu chỉnh sửa tạm cho tệp ${state.viewerKey}.`);
+        toast("Đã lưu thay đổi");
+      }
+    };
+
+    document.getElementById("ae-btn-toggle-files").onclick = () => document.getElementById("ae-files-drawer").classList.toggle("hidden");
+    document.getElementById("ae-file-filter").oninput = renderAeFileList;
+    document.getElementById("ae-btn-upload").onclick = () => {
+      if (HAS_NATIVE_FS && typeof window.NexusFS.pickFileNative === "function") {
+        window.NexusFS.pickFileNative("edit");
+      } else {
+        document.getElementById("apkedit-file-input").click();
+      }
+    };
+    document.getElementById("apkedit-file-input").onchange = async e => {
+      const f = e.target.files?.[0];
+      if (f) await loadApkEditFileWeb(f);
+      e.target.value = "";
+    };
+
+    async function handleAiChat() {
+      const inp = document.getElementById("ae-chat-input");
+      const msg = inp.value.trim();
+      if (!msg) return;
+      inp.value = "";
+      addChatMsg("user", msg);
+      const low = msg.toLowerCase();
+      if (!state.aeEntries.length) return addChatMsg("ai", "Bạn chưa nạp file nào. Bấm + Nạp góc trên để chọn file .apk / .jar / .zip nhé.");
+
+      if (low.includes("manifest")) {
+        const mf = state.aeEntries.find(p => p.toLowerCase() === "androidmanifest.xml");
+        if (!mf) return addChatMsg("ai", "Không tìm thấy AndroidManifest.xml.");
+        const ab = await readAeEntryBytes(mf);
+        const dec = ab ? (decodeBinaryAXML(ab) || new TextDecoder("utf-8", { fatal: false }).decode(ab)) : "Không đọc được file";
+        return addChatMsg("ai", "AndroidManifest.xml:\n\n" + dec.slice(0, 1800));
+      }
+      if (low.includes("dump") || low.includes("string")) {
+        const xmls = state.aeEntries.filter(p => /\.xml$/i.test(p)).slice(0, 6);
+        const out = [];
+        for (const rel of xmls) {
+          const ab = await readAeEntryBytes(rel);
+          const dec = ab ? decodeBinaryAXML(ab) : null;
+          if (dec) out.push(`=== ${rel} ===\n` + dec.slice(0, 500));
+        }
+        return addChatMsg("ai", out.length ? out.join("\n\n") : "Không thấy chuỗi Binary XML đọc được.");
+      }
+      if (low.includes("hook")) {
+        const m = msg.match(/[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+/) || ["com.example.MainActivity.onCreate"];
+        const parts = m[0].split(".");
+        const method = parts.pop();
+        const cls = parts.join(".") || "com.example.MainActivity";
+        const hook = `Java.perform(function () {\n  var C = Java.use("${cls}");\n  C.${method}.implementation = function () {\n    console.log("[HOOK] ${cls}.${method}");\n    return this.${method}.apply(this, arguments);\n  };\n});`;
+        state.aeFiles[`hooks/${method}_hook.js`] = hook;
+        return addChatMsg("ai", `Đã tạo hook Frida -> hooks/${method}_hook.js:\n\n${hook}`);
+      }
+      if (low.includes(".so") || low.includes("dex") || low.includes("tìm")) {
+        const kw = low.includes(".so") ? ".so" : low.includes("dex") ? ".dex" : msg.split(" ").pop().toLowerCase();
+        const hits = state.aeEntries.filter(p => p.toLowerCase().includes(kw)).slice(0, 30);
+        return addChatMsg("ai", hits.length ? `Tìm thấy ${hits.length} tệp khớp "${kw}":\n` + hits.join("\n") : `Không thấy tệp nào khớp "${kw}".`);
+      }
+      addChatMsg("ai", `Đã nhận yêu cầu "${msg}" trên ${state.aeName} (${state.aeEntries.length} tệp). Bạn có thể thử: "giải mã manifest", "dump strings", "tìm .so", "tạo hook com.app.Main.init" hoặc kết nối AI ngoài qua tab MCP (${state.bridgeOnline ? "ONLINE" : "OFFLINE"}).`);
+    }
+    document.getElementById("ae-chat-send").onclick = handleAiChat;
+    document.getElementById("ae-chat-input").onkeydown = e => { if (e.key === "Enter") handleAiChat(); };
+
+    document.getElementById("ae-btn-export").onclick = async () => {
+      if (!state.aeZip) return toast("Chỉ xuất trực tiếp được các gói nhỏ nạp qua JSZip");
+      Object.entries(state.aeFiles).forEach(([k, v]) => state.aeZip.file(k, v));
+      const blob = await state.aeZip.generateAsync({ type: "blob" });
+      dlBlob("mod_" + state.aeName, blob, "application/octet-stream");
+      addChatMsg("ai", `Đã xuất mod_${state.aeName}.`);
+    };
+
+    // ================= 2. BUILD — UPLOAD & REPLACE FILES ON GITHUB TO AUTO-BUILD =================
+    function bdLog(msg) {
+      const el = document.getElementById("bd-log");
+      const t = new Date().toLocaleTimeString("vi-VN", { hour12: false });
+      el.textContent = `[${t}] ${msg}\n` + el.textContent;
+    }
+
+    function renderStagedList() {
+      const keys = Object.keys(state.staged).sort();
+      document.getElementById("bd-staged-count").textContent = keys.length;
+      const box = document.getElementById("bd-staged-list");
+      updateSideStatus();
+      if (!keys.length) {
+        box.innerHTML = `<div class="p-4 text-center text-zinc-400">Chưa có tệp nào. Bấm nút <b>+ Tệp</b> ở trên để chọn file cần thêm hoặc thay thế trên GitHub.</div>`;
+        return;
+      }
+      box.innerHTML = "";
+      keys.slice(0, 300).forEach(p => {
+        const name = p.split("/").pop();
+        const meta = fileIconMeta(name);
+        const row = document.createElement("div");
+        row.className = "px-3 py-2 flex items-center justify-between gap-2";
+        row.innerHTML = `<div class="flex items-center gap-2.5 min-w-0"><div class="w-8 h-8 rounded-lg flex items-center justify-center text-[9px] font-extrabold text-white shrink-0" style="background:${meta.bg}">${esc(meta.lbl)}</div><div class="min-w-0"><div class="text-xs font-medium text-white truncate mono">${esc(p)}</div><div class="text-[10px] text-zinc-500">${fmtBytes(state.staged[p].size)}</div></div></div><button class="px-2 py-1 rounded bg-white/10 text-[10px] text-rose-400 shrink-0">Xóa</button>`;
+        row.querySelector("button").onclick = () => { delete state.staged[p]; renderStagedList(); };
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById("bd-btn-upload").onclick = () => document.getElementById("bd-file-input").click();
+    document.getElementById("bd-file-input").onchange = async e => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) {
+        if (/\.zip$/i.test(f.name)) {
+          try {
+            const zip = await JSZip.loadAsync(f);
+            let n = 0;
+            const entries = [];
+            zip.forEach((rel, en) => { if (!en.dir) entries.push([rel, en]); });
+            for (const [rel, en] of entries) {
+              const u8 = await en.async("uint8array");
+              state.staged[rel] = { base64: uint8ToB64(u8), size: u8.length };
+              n++;
+            }
+            bdLog(`Đã nạp ${f.name}: ${n} tệp sẵn sàng đẩy/thay thế.`);
+            toast(`Đã nạp ${n} tệp từ ${f.name}`);
+          } catch (err) {
+            bdLog(`Lỗi đọc ${f.name}: ${err.message}`);
+            toast("Lỗi đọc file zip");
+          }
+        } else {
+          const ab = await f.arrayBuffer();
+          const u8 = new Uint8Array(ab);
+          state.staged[f.name] = { base64: uint8ToB64(u8), size: u8.length };
+          bdLog(`Đã thêm ${f.name} (${fmtBytes(u8.length)}).`);
+        }
+      }
+      e.target.value = "";
+      renderStagedList();
+    };
+
+    document.getElementById("bd-btn-clear-staged").onclick = () => { state.staged = {}; renderStagedList(); };
+    document.getElementById("bd-btn-clear-log").onclick = () => { document.getElementById("bd-log").textContent = "Đã xóa log."; };
+
+    document.getElementById("bd-btn-push").onclick = async () => {
+      const keys = Object.keys(state.staged);
+      if (!keys.length) return toast("Chọn tệp cần tải lên / thay thế trước");
+      if (!state.ghToken || !state.ghRepo) { toast("Kết nối GitHub và chọn Repo trước"); return switchView("github"); }
+      bdLog(`Bắt đầu đẩy/thay thế ${keys.length} tệp lên ${state.ghRepo} (${state.ghBranch})...`);
+      let ok = 0, fail = 0;
+      for (const p of keys) {
+        const url = `https://api.github.com/repos/${state.ghRepo}/contents/${p}`;
+        const h = { Authorization: `token ${state.ghToken}`, "Content-Type": "application/json" };
+        try {
+          let sha;
+          const chk = await fetch(`${url}?ref=${state.ghBranch}`, { headers: h });
+          if (chk.ok) sha = (await chk.json()).sha;
+          const res = await fetch(url, {
+            method: "PUT",
+            headers: h,
+            body: JSON.stringify({
+              message: sha ? `Replace ${p}` : `Add ${p}`,
+              branch: state.ghBranch,
+              content: state.staged[p].base64,
+              ...(sha ? { sha } : {})
+            })
+          });
+          if (res.ok) { ok++; bdLog(`✓ ${sha ? "Đã thay thế" : "Đã tạo mới"}: ${p}`); }
+          else { fail++; bdLog(`✗ Lỗi ${p}: HTTP ${res.status}`); }
+        } catch (err) {
+          fail++; bdLog(`✗ Lỗi mạng ${p}: ${err.message}`);
+        }
+      }
+      bdLog(`Hoàn tất: ${ok} thành công, ${fail} lỗi. GitHub Actions sẽ tự động build lại nếu repo có workflow.`);
+      toast(`Đã đẩy ${ok}/${keys.length} tệp!`);
+    };
+
+    // ================= 3. MCP BRIDGE (EXACT ORIGINAL) =================
+    function fullRelayUrl() { return `${state.relayBase.replace(/\/+$/, "")}/api/mcp/${state.connectCode}`; }
+    function mask(s) { return s.slice(0, 12) + "••••••••••••••••••••"; }
+    function renderBridgeUI() {
+      document.getElementById("bridge-status-text").textContent = state.bridgeOnline ? "ONLINE" : "OFFLINE";
+      document.getElementById("btn-bridge-toggle").textContent = state.bridgeOnline ? "Turn Off" : "Turn On";
+      document.getElementById("bridge-addr-pill").textContent = state.localAddr;
+      document.getElementById("relay-url-display").textContent = state.showRelay ? fullRelayUrl() : `${state.relayBase.replace(/\/+$/, "")}/api/mcp/${mask(state.connectCode)}`;
+      document.getElementById("connect-code-display").textContent = state.showCode ? state.connectCode : `${mask(state.connectCode)} (${state.connectCode.length} chars)`;
+      document.getElementById("btn-toggle-relay").textContent = state.showRelay ? "Hide" : "Show";
+      document.getElementById("btn-toggle-code").textContent = state.showCode ? "Hide" : "Show";
+      const ins = document.getElementById("client-setup-instruction"), sn = document.getElementById("client-snippet");
+      if (state.activeClient === "claude") { ins.textContent = "Claude Settings → Connectors → Add custom connector:"; sn.textContent = fullRelayUrl(); }
+      else if (state.activeClient === "chatgpt") { ins.textContent = "ChatGPT → Settings → Connectors → Add MCP URL:"; sn.textContent = fullRelayUrl(); }
+      else { ins.textContent = "Cấu hình JSON cho Cursor / Windsurf / Cline:"; sn.textContent = JSON.stringify({ mcpServers: { [state.serverName]: { type: "http", url: `http://${state.localAddr}/mcp`, headers: { Authorization: `Bearer ${state.connectCode}` } } } }, null, 2); }
+      updateSideStatus();
+    }
+    document.getElementById("btn-bridge-toggle").onclick = () => { state.bridgeOnline = !state.bridgeOnline; renderBridgeUI(); };
+    document.getElementById("btn-toggle-relay").onclick = () => { state.showRelay = !state.showRelay; renderBridgeUI(); };
+    document.getElementById("btn-toggle-code").onclick = () => { state.showCode = !state.showCode; renderBridgeUI(); };
+    document.getElementById("btn-copy-relay").onclick = () => copyText(fullRelayUrl());
+    document.getElementById("btn-copy-connect-code").onclick = () => copyText(state.connectCode);
+    document.getElementById("btn-regen-code").onclick = () => { state.connectCode = genToken("nx"); renderBridgeUI(); toast("Đã tạo mã mới"); };
+    document.getElementById("btn-copy-snippet").onclick = () => copyText(document.getElementById("client-snippet").textContent);
+    document.querySelectorAll("#client-pills .pill-btn").forEach(b => b.onclick = () => {
+      document.querySelectorAll("#client-pills .pill-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active"); state.activeClient = b.dataset.client; renderBridgeUI();
+    });
+    document.querySelectorAll(".subtab-btn").forEach(b => b.onclick = () => {
+      document.querySelectorAll(".subtab-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      document.querySelectorAll(".mcp-subtab").forEach(p => p.classList.toggle("hidden", p.id !== `subtab-${b.dataset.subtab}`));
+    });
+    document.getElementById("btn-save-bridge-cfg").onclick = () => {
+      state.relayBase = document.getElementById("cfg-relay-base").value.trim() || state.relayBase;
+      state.localAddr = document.getElementById("cfg-local-addr").value.trim() || state.localAddr;
+      state.serverName = document.getElementById("cfg-server-name").value.trim() || state.serverName;
+      renderBridgeUI(); toast("Đã lưu cấu hình MCP");
+    };
+    document.getElementById("btn-mcp-call").onclick = () => {
+      const m = document.getElementById("mcp-tool-select").value;
+      document.getElementById("mcp-output").textContent = JSON.stringify(m === "tools/list" ? { tools: ["list_files", "read_file", "write_file", "dump_strings"] } : { files: state.aeEntries.slice(0, 50) }, null, 2);
+    };
+
+    // ================= 4. GITHUB CONNECT & REPO PICKER =================
+    function ghLog(msg) {
+      const el = document.getElementById("gh-log");
+      const t = new Date().toLocaleTimeString("vi-VN", { hour12: false });
+      el.textContent = `[${t}] ${msg}\n` + el.textContent;
+    }
+    document.getElementById("gh-btn-toggle-key").onclick = () => {
+      const inp = document.getElementById("gh-token");
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      document.getElementById("gh-btn-toggle-key").textContent = show ? "Ẩn key" : "Hiện key";
+    };
+    async function connectGitHub() {
+      const tok = document.getElementById("gh-token").value.trim();
+      if (!tok) return toast("Nhập GitHub Token trước");
+      state.ghToken = tok;
+      try { localStorage.setItem("nexus_gh_tok", tok); } catch (_) {}
+      ghLog("Đang xác thực GitHub...");
+      try {
+        const uRes = await fetch("https://api.github.com/user", { headers: { Authorization: `token ${tok}` } });
+        if (!uRes.ok) throw new Error("Token không hợp lệ (HTTP " + uRes.status + ")");
+        state.ghUser = await uRes.json();
+        document.getElementById("gh-avatar").src = state.ghUser.avatar_url;
+        document.getElementById("gh-username").textContent = state.ghUser.login;
+        document.getElementById("gh-meta").textContent = `${state.ghUser.public_repos} repo công khai`;
+        document.getElementById("gh-account-card").classList.remove("hidden");
+        document.getElementById("gh-header-sub").textContent = `Đã kết nối: ${state.ghUser.login}`;
+        const b = document.getElementById("gh-conn-badge");
+        b.textContent = "Online"; b.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300";
+        await loadGitHubRepos();
+        updateSideStatus();
+        toast(`Đã kết nối ${state.ghUser.login}`);
+      } catch (err) {
+        ghLog("Lỗi kết nối: " + err.message);
+        toast("Kết nối thất bại");
+      }
+    }
+    async function loadGitHubRepos() {
+      if (!state.ghToken) return toast("Chưa nhập token");
+      try {
+        const rRes = await fetch("https://api.github.com/user/repos?per_page=100&sort=updated", { headers: { Authorization: `token ${state.ghToken}` } });
+        if (!rRes.ok) throw new Error("HTTP " + rRes.status);
+        state.ghRepos = await rRes.json();
+        const sel = document.getElementById("gh-repo-select");
+        sel.innerHTML = `<option value="">-- Chọn repo (${state.ghRepos.length}) --</option>` + state.ghRepos.map(r => `<option value="${esc(r.full_name)}">${esc(r.full_name)} ${r.private ? "🔒" : ""}</option>`).join("");
+        if (state.ghRepos.length && !state.ghRepo) { state.ghRepo = state.ghRepos[0].full_name; sel.value = state.ghRepo; }
+        ghLog(`Đã tải ${state.ghRepos.length} repositories.`);
+        updateSideStatus();
+      } catch (err) { ghLog("Lỗi tải repo: " + err.message); }
+    }
+    document.getElementById("gh-btn-connect").onclick = connectGitHub;
+    document.getElementById("gh-btn-reload-repos").onclick = loadGitHubRepos;
+    document.getElementById("gh-repo-select").onchange = e => { state.ghRepo = e.target.value; ghLog(`Đã chọn repo: ${state.ghRepo}`); updateSideStatus(); };
+    document.getElementById("gh-branch").oninput = e => { state.ghBranch = e.target.value.trim() || "main"; updateSideStatus(); };
+    document.getElementById("gh-btn-disconnect").onclick = () => {
+      state.ghToken = ""; state.ghUser = null; state.ghRepos = []; state.ghRepo = "";
+      try { localStorage.removeItem("nexus_gh_tok"); } catch (_) {}
+      document.getElementById("gh-token").value = "";
+      document.getElementById("gh-account-card").classList.add("hidden");
+      document.getElementById("gh-repo-select").innerHTML = `<option value="">-- Kết nối để tải danh sách repo --</option>`;
+      document.getElementById("gh-conn-badge").textContent = "Offline";
+      document.getElementById("gh-header-sub").textContent = "Chưa kết nối tài khoản";
+      updateSideStatus(); toast("Đã ngắt kết nối GitHub");
+    };
+    document.getElementById("gh-btn-create-repo").onclick = async () => {
+      const name = document.getElementById("gh-new-repo-name").value.trim();
+      if (!state.ghToken || !name) return toast("Kết nối GitHub và nhập tên repo");
+      try {
+        const res = await fetch("https://api.github.com/user/repos", {
+          method: "POST",
+          headers: { Authorization: `token ${state.ghToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ name, auto_init: true })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const r = await res.json();
+        ghLog(`Đã tạo repo mới: ${r.full_name}`);
+        state.ghRepo = r.full_name;
+        await loadGitHubRepos();
+        document.getElementById("gh-repo-select").value = r.full_name;
+        updateSideStatus(); toast("Đã tạo repo mới!");
+      } catch (err) { ghLog("Lỗi tạo repo: " + err.message); }
+    };
+
+    renderBridgeUI();
+    renderStagedList();
+    updateSideStatus();
+  </script>
+</body>
+</html>

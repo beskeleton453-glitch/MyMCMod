@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.nexus.aistudio'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.nexus.aistudio"
+        minSdk 24
+        targetSdk 34
+        versionCode 6
+        versionName "6.0"
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
