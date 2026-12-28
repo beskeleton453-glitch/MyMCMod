@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nexus Studio v8.0</title>
+  <title>Nexus Studio v9.0</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
@@ -129,6 +129,15 @@
             <button id="ae-btn-export" class="h-9 px-3 rounded-xl accent-btn text-xs">Xuất</button>
           </div>
         </header>
+
+        <!-- Live MCP Session Sync & AI Patch Bar -->
+        <div id="ae-sync-bar" class="px-3.5 py-2 border-b border-white/10 bg-[#14171d] flex items-center justify-between gap-2 shrink-0">
+          <div id="ae-sync-status" class="text-[11px] text-zinc-400 truncate">MCP Bridge: chưa đồng bộ</div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="ae-btn-sync-mcp" class="h-7 px-2.5 rounded-lg bg-[#1f2430] border border-white/10 text-[11px] font-semibold text-cyan-300">Đồng bộ MCP</button>
+            <button id="ae-btn-apply-patches" class="hidden h-7 px-2.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-bold text-emerald-300">Áp dụng bản vá AI (0)</button>
+          </div>
+        </div>
 
         <!-- Collapsible Icon File List -->
         <div id="ae-files-drawer" class="hidden shrink-0 max-h-64 flex flex-col border-b border-white/10 bg-[#17191e]">
@@ -603,6 +612,7 @@
       document.getElementById("ae-files-drawer").classList.remove("hidden");
       addChatMsg("ai", `Đã nạp trực tiếp ${name} (${fmtBytes(size)}) với ${state.aeEntries.length} tệp (đọc thẳng từ bộ nhớ đệm bằng ZipFile gốc nên không còn lỗi corrupted zip / tràn RAM). Bạn muốn mình giải mã Manifest, dump chuỗi hay tìm file nào?`);
       toast(`Đã nạp ${name}`);
+      syncLoadedSessionToMcp(true);
     }
 
     async function loadApkEditFileWeb(file) {
@@ -624,6 +634,7 @@
         document.getElementById("ae-files-drawer").classList.remove("hidden");
         addChatMsg("ai", `Đã nạp gói ${file.name} (${fmtBytes(file.size)}) với ${state.aeEntries.length} tệp.`);
         toast(`Đã nạp ${file.name}`);
+        syncLoadedSessionToMcp(true);
       } catch (err) {
         addChatMsg("ai", `Không thể đọc ${file.name} bằng trình duyệt (${err.message}). File APK/ZIP lớn (như Minecraft) cần mở trong bản APK v6.0 đã cài để dùng ZipFile gốc của Android.`);
         toast("Lỗi đọc tệp nén");
@@ -1063,6 +1074,164 @@
         updateSideStatus(); toast("Đã tạo repo mới!");
       } catch (err) { ghLog("Lỗi tạo repo: " + err.message); }
     };
+
+
+    // ================= LIVE APP <-> WORKER <-> GEMINI BRIDGE (v9.0) =================
+    function mcpSessionBase() {
+      const base = (state.relayBase || "https://nexus-mcp.akajaa431.workers.dev").replace(/\/+$/, "");
+      const code = (state.connectCode || "").trim();
+      return `${base}/api/session/${encodeURIComponent(code)}`;
+    }
+
+    function setSyncStatus(text, isHighlight = false) {
+      const el = document.getElementById("ae-sync-status");
+      if (!el) return;
+      el.textContent = text;
+      el.className = isHighlight ? "text-[11px] text-emerald-300 font-semibold truncate" : "text-[11px] text-zinc-400 truncate";
+    }
+
+    function updatePatchButton(count) {
+      const btn = document.getElementById("ae-btn-apply-patches");
+      if (!btn) return;
+      if (count > 0) {
+        btn.classList.remove("hidden");
+        btn.textContent = `Áp dụng bản vá AI (${count})`;
+      } else {
+        btn.classList.add("hidden");
+      }
+    }
+
+    async function readEntryAsTextForSync(rel) {
+      try {
+        const ab = await readAeEntryBytes(rel);
+        if (!ab) return null;
+        if (/\.xml$/i.test(rel)) {
+          const axml = decodeBinaryAXML(ab);
+          if (axml) return axml;
+        }
+        return new TextDecoder("utf-8", { fatal: false }).decode(ab);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function syncLoadedSessionToMcp(silent = false) {
+      if (!state.aeEntries.length) {
+        if (!silent) toast("Nạp file .apk/.jar/.zip trước khi đồng bộ");
+        return;
+      }
+      setSyncStatus("Đang đồng bộ lên MCP...");
+      const keyFilesRe = /^(AndroidManifest\.xml|META-INF\/MANIFEST\.MF|fabric\.mod\.json|plugin\.yml|bungee\.yml|package\.json|manifest\.json|behavior_pack\/manifest\.json|resource_pack\/manifest\.json|res\/values\/strings\.xml)$/i;
+      const entriesContent = {};
+      let dex = 0, xml = 0, so = 0;
+      for (const rel of state.aeEntries) {
+        if (/\.(dex|class)$/i.test(rel)) dex++;
+        if (/\.xml$/i.test(rel)) xml++;
+        if (/\.so$/i.test(rel)) so++;
+      }
+      const candidates = state.aeEntries.filter(r => keyFilesRe.test(r)).slice(0, 6);
+      for (const rel of candidates) {
+        const txt = await readEntryAsTextForSync(rel);
+        if (txt) entriesContent[rel] = txt.slice(0, 60000);
+      }
+      try {
+        const r = await fetch(`${mcpSessionBase()}/sync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: state.aeName || "archive",
+            fileSize: Object.values(state.aeSizes || {}).reduce((a, b) => a + (Number(b) || 0), 0),
+            entryCount: state.aeEntries.length,
+            counts: { dex, xml, so },
+            entries: state.aeEntries.slice(0, 4000),
+            entriesContent,
+          }),
+        });
+        const data = await r.json();
+        if (!r.ok || !data.ok) throw new Error(data.error || `HTTP ${r.status}`);
+
+        // Fulfill any pending read requests from Gemini automatically!
+        const reqs = Array.isArray(data.read_requests) ? data.read_requests : [];
+        let fulfilled = 0;
+        for (const reqPath of reqs.slice(0, 5)) {
+          const txt = await readEntryAsTextForSync(reqPath);
+          if (txt !== null) {
+            await fetch(`${mcpSessionBase()}/upload-entry`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ path: reqPath, content: txt.slice(0, 120000), encoding: "utf8" }),
+            });
+            fulfilled++;
+          }
+        }
+        const patchCount = Number(data.pending_patches_count || 0);
+        updatePatchButton(patchCount);
+        const extra = fulfilled ? ` · đã gửi ${fulfilled} tệp AI yêu cầu` : "";
+        setSyncStatus(`Đã đồng bộ ${state.aeName}${extra}`, true);
+        if (!silent) {
+          toast(patchCount > 0 ? `Đã đồng bộ · có ${patchCount} bản vá AI!` : "Đã đồng bộ lên MCP!");
+        }
+      } catch (err) {
+        setSyncStatus("Lỗi đồng bộ MCP: " + err.message);
+        if (!silent) addChatMsg("ai", "Không đồng bộ được lên Worker MCP: " + err.message);
+      }
+    }
+
+    async function applyAiPatches() {
+      if (!state.aeEntries.length) return toast("Hãy nạp file gốc trước");
+      setSyncStatus("Đang tải bản vá từ AI...");
+      try {
+        const r = await fetch(`${mcpSessionBase()}/patches`);
+        const data = await r.json();
+        const patches = Array.isArray(data.patches) ? data.patches : [];
+        if (!patches.length) {
+          updatePatchButton(0);
+          setSyncStatus("Không có bản vá mới");
+          return toast("Không có bản vá mới");
+        }
+        const outName = `patched_${state.aeName || "file.zip"}`;
+        if (state.aeNativePath && HAS_NATIVE_FS && typeof window.NexusFS.patchZip === "function") {
+          const res = JSON.parse(window.NexusFS.patchZip(state.aeNativePath, outName, JSON.stringify(patches)));
+          if (!res.ok) throw new Error(res.error || "Lỗi vá native ZipFile");
+          await fetch(`${mcpSessionBase()}/patches/ack`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids: patches.map(p => p.id) }),
+          });
+          updatePatchButton(0);
+          setSyncStatus(`Đã vá xong -> Download/${outName}`, true);
+          addChatMsg("ai", `Đã áp dụng ${patches.length} bản vá AI (thay: ${res.replaced}, thêm: ${res.added}, xóa: ${res.deleted}).\nFile mới đã lưu tại:\n${res.path}`);
+          toast("Đã vá xong & lưu vào Download!");
+        } else if (state.aeZip) {
+          for (const pt of patches) {
+            if (pt.action === "delete") state.aeZip.remove(pt.path);
+            else if (pt.encoding === "base64") state.aeZip.file(pt.path, pt.content, { base64: true });
+            else state.aeZip.file(pt.path, pt.content || "");
+          }
+          const blob = await state.aeZip.generateAsync({ type: "blob" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = outName;
+          a.click();
+          await fetch(`${mcpSessionBase()}/patches/ack`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids: patches.map(p => p.id) }),
+          });
+          updatePatchButton(0);
+          setSyncStatus(`Đã vá & tải ${outName}`, true);
+          toast("Đã vá xong!");
+        } else {
+          throw new Error("Cần cài APK v9.0 để vá trực tiếp file nặng.");
+        }
+      } catch (err) {
+        setSyncStatus("Lỗi áp dụng bản vá: " + err.message);
+        addChatMsg("ai", "Lỗi vá file: " + err.message);
+      }
+    }
+
+    document.getElementById("ae-btn-sync-mcp").onclick = () => syncLoadedSessionToMcp(false);
+    document.getElementById("ae-btn-apply-patches").onclick = () => applyAiPatches();
 
     renderBridgeUI();
     renderStagedList();

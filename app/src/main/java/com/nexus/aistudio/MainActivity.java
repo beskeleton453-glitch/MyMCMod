@@ -14,14 +14,12 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
 import android.util.Base64;
-import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.FrameLayout;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -33,6 +31,10 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -43,7 +45,6 @@ public class MainActivity extends Activity {
     private static final int NATIVE_PICK_ZIP_REQ = 1003;
     private String pendingPickTarget = "edit";
     private WebView webView;
-    private ModMenuOverlay modMenuOverlay;
     private ValueCallback<Uri[]> filePathCallback;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -51,13 +52,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        FrameLayout rootLayout = new FrameLayout(this);
         webView = new WebView(this);
-        rootLayout.addView(webView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-        setContentView(rootLayout);
+        setContentView(webView);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -68,7 +64,6 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
 
         webView.addJavascriptInterface(new NexusFSBridge(), "NexusFS");
-        webView.addJavascriptInterface(new ModMenuBridge(), "NexusModMenu");
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -89,16 +84,6 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 return true;
-            }
-        });
-
-        modMenuOverlay = new ModMenuOverlay(this, rootLayout, (key, valueJson) -> {
-            if (webView != null) {
-                String safeKey = JSONObject.quote(key);
-                webView.post(() -> webView.evaluateJavascript(
-                        "if(window.onModMenuChanged)window.onModMenuChanged(" + safeKey + "," + valueJson + ");",
-                        null
-                ));
             }
         });
 
@@ -174,54 +159,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (modMenuOverlay != null && modMenuOverlay.isMenuOpen()) {
-            modMenuOverlay.hideMenu();
-        } else if (webView != null && webView.canGoBack()) {
+        if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
-        }
-    }
-
-    public class ModMenuBridge {
-        @JavascriptInterface
-        public void show() {
-            runOnUiThread(() -> {
-                if (modMenuOverlay != null) modMenuOverlay.showMenu();
-            });
-        }
-
-        @JavascriptInterface
-        public void hide() {
-            runOnUiThread(() -> {
-                if (modMenuOverlay != null) modMenuOverlay.hideMenu();
-            });
-        }
-
-        @JavascriptInterface
-        public void toggle() {
-            runOnUiThread(() -> {
-                if (modMenuOverlay != null) modMenuOverlay.toggleMenu();
-            });
-        }
-
-        @JavascriptInterface
-        public String getConfigJson() {
-            return modMenuOverlay != null ? modMenuOverlay.getConfigJson() : "{}";
-        }
-
-        @JavascriptInterface
-        public void setToggle(String key, boolean enabled) {
-            runOnUiThread(() -> {
-                if (modMenuOverlay != null) modMenuOverlay.setToggle(key, enabled);
-            });
-        }
-
-        @JavascriptInterface
-        public void setSlider(String key, float value) {
-            runOnUiThread(() -> {
-                if (modMenuOverlay != null) modMenuOverlay.setSlider(key, value);
-            });
         }
     }
 
@@ -403,6 +344,104 @@ public class MainActivity extends Activity {
             }
         }
 
+
+
+        @JavascriptInterface
+        public String patchZip(String srcZipPath, String outFileName, String patchesJson) {
+            JSONObject res = new JSONObject();
+            int replaced = 0, added = 0, deleted = 0;
+            try {
+                JSONArray arr = new JSONArray(patchesJson);
+                Map<String, JSONObject> replaceOrAdd = new HashMap<>();
+                Set<String> toDelete = new HashSet<>();
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    String path = o.optString("path", "").replaceAll("^/+", "");
+                    String action = o.optString("action", "replace");
+                    if (path.isEmpty()) continue;
+                    if ("delete".equalsIgnoreCase(action)) {
+                        toDelete.add(path);
+                        replaceOrAdd.remove(path);
+                    } else {
+                        toDelete.remove(path);
+                        replaceOrAdd.put(path, o);
+                    }
+                }
+                File outDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                if (!outDir.exists()) outDir.mkdirs();
+                String safeName = (outFileName != null && !outFileName.isEmpty() ? outFileName : "patched.zip").replaceAll("[^a-zA-Z0-9._-]", "_");
+                File outFile = new File(outDir, safeName);
+                File tmpFile = new File(getCacheDir(), "tmp_" + safeName);
+
+                Set<String> written = new HashSet<>();
+                byte[] buf = new byte[32768];
+                try (ZipFile zf = new ZipFile(srcZipPath);
+                     ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(tmpFile))) {
+                    Enumeration<? extends ZipEntry> entries = zf.entries();
+                    while (entries.hasMoreElements()) {
+                        ZipEntry e = entries.nextElement();
+                        String name = e.getName();
+                        if (toDelete.contains(name)) {
+                            deleted++;
+                            continue;
+                        }
+                        if (replaceOrAdd.containsKey(name)) {
+                            JSONObject pObj = replaceOrAdd.get(name);
+                            String enc = pObj.optString("encoding", "utf8");
+                            String content = pObj.optString("content", "");
+                            byte[] data = "base64".equalsIgnoreCase(enc)
+                                    ? Base64.decode(content, Base64.DEFAULT)
+                                    : content.getBytes(StandardCharsets.UTF_8);
+                            zos.putNextEntry(new ZipEntry(name));
+                            zos.write(data);
+                            zos.closeEntry();
+                            written.add(name);
+                            replaced++;
+                            continue;
+                        }
+                        ZipEntry copy = new ZipEntry(name);
+                        zos.putNextEntry(copy);
+                        if (!e.isDirectory()) {
+                            try (InputStream is = zf.getInputStream(e)) {
+                                int r;
+                                while ((r = is.read(buf)) != -1) {
+                                    zos.write(buf, 0, r);
+                                }
+                            }
+                        }
+                        zos.closeEntry();
+                    }
+                    for (Map.Entry<String, JSONObject> entry : replaceOrAdd.entrySet()) {
+                        if (written.contains(entry.getKey())) continue;
+                        JSONObject pObj = entry.getValue();
+                        String enc = pObj.optString("encoding", "utf8");
+                        String content = pObj.optString("content", "");
+                        byte[] data = "base64".equalsIgnoreCase(enc)
+                                ? Base64.decode(content, Base64.DEFAULT)
+                                : content.getBytes(StandardCharsets.UTF_8);
+                        zos.putNextEntry(new ZipEntry(entry.getKey()));
+                        zos.write(data);
+                        zos.closeEntry();
+                        added++;
+                    }
+                }
+                if (!copyRecursive(tmpFile, outFile)) {
+                    throw new Exception("Không lưu được file ra thư mục Download");
+                }
+                tmpFile.delete();
+                res.put("ok", true);
+                res.put("path", outFile.getAbsolutePath());
+                res.put("replaced", replaced);
+                res.put("added", added);
+                res.put("deleted", deleted);
+            } catch (Exception e) {
+                try {
+                    res.put("ok", false);
+                    res.put("error", e.getMessage() != null ? e.getMessage() : "Lỗi vá tệp nén");
+                } catch (Exception ignored) {}
+            }
+            return res.toString();
+        }
 
         @JavascriptInterface
         public String extractZip(String zipPath, String destDirPath) {
