@@ -14,12 +14,14 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
 import android.util.Base64;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -41,6 +43,7 @@ public class MainActivity extends Activity {
     private static final int NATIVE_PICK_ZIP_REQ = 1003;
     private String pendingPickTarget = "edit";
     private WebView webView;
+    private ModMenuOverlay modMenuOverlay;
     private ValueCallback<Uri[]> filePathCallback;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -48,8 +51,13 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        FrameLayout rootLayout = new FrameLayout(this);
         webView = new WebView(this);
-        setContentView(webView);
+        rootLayout.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        setContentView(rootLayout);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -60,6 +68,7 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
 
         webView.addJavascriptInterface(new NexusFSBridge(), "NexusFS");
+        webView.addJavascriptInterface(new ModMenuBridge(), "NexusModMenu");
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -80,6 +89,16 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 return true;
+            }
+        });
+
+        modMenuOverlay = new ModMenuOverlay(this, rootLayout, (key, valueJson) -> {
+            if (webView != null) {
+                String safeKey = JSONObject.quote(key);
+                webView.post(() -> webView.evaluateJavascript(
+                        "if(window.onModMenuChanged)window.onModMenuChanged(" + safeKey + "," + valueJson + ");",
+                        null
+                ));
             }
         });
 
@@ -155,10 +174,54 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
+        if (modMenuOverlay != null && modMenuOverlay.isMenuOpen()) {
+            modMenuOverlay.hideMenu();
+        } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    public class ModMenuBridge {
+        @JavascriptInterface
+        public void show() {
+            runOnUiThread(() -> {
+                if (modMenuOverlay != null) modMenuOverlay.showMenu();
+            });
+        }
+
+        @JavascriptInterface
+        public void hide() {
+            runOnUiThread(() -> {
+                if (modMenuOverlay != null) modMenuOverlay.hideMenu();
+            });
+        }
+
+        @JavascriptInterface
+        public void toggle() {
+            runOnUiThread(() -> {
+                if (modMenuOverlay != null) modMenuOverlay.toggleMenu();
+            });
+        }
+
+        @JavascriptInterface
+        public String getConfigJson() {
+            return modMenuOverlay != null ? modMenuOverlay.getConfigJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public void setToggle(String key, boolean enabled) {
+            runOnUiThread(() -> {
+                if (modMenuOverlay != null) modMenuOverlay.setToggle(key, enabled);
+            });
+        }
+
+        @JavascriptInterface
+        public void setSlider(String key, float value) {
+            runOnUiThread(() -> {
+                if (modMenuOverlay != null) modMenuOverlay.setSlider(key, value);
+            });
         }
     }
 
