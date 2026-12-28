@@ -1,0 +1,579 @@
+package com.nexus.aistudio;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.Settings;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Enumeration;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
+
+public class MainActivity extends Activity {
+    private static final int FILE_CHOOSER_REQ = 1001;
+    private static final int STORAGE_PERM_REQ = 1002;
+    private static final int NATIVE_PICK_ZIP_REQ = 1003;
+    private String pendingPickTarget = "edit";
+    private WebView webView;
+    private ValueCallback<Uri[]> filePathCallback;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        webView = new WebView(this);
+        setContentView(webView);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+
+        webView.addJavascriptInterface(new NexusFSBridge(), "NexusFS");
+        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+                // Force */* so Android never greys out .zip, .jar, .cfg, .dex, .so, etc.
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try {
+                    startActivityForResult(Intent.createChooser(intent, "Chọn tệp"), FILE_CHOOSER_REQ);
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.evaluateJavascript("if(window.onNexusResume)window.onNexusResume();", null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == NATIVE_PICK_ZIP_REQ && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            final Uri uri = data.getData();
+            final String target = pendingPickTarget;
+            new Thread(() -> {
+                try {
+                    String displayName = "archive.apk";
+                    try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+                        if (c != null && c.moveToFirst()) {
+                            int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                            if (idx >= 0) displayName = c.getString(idx);
+                        }
+                    }
+                    File cacheFile = new File(getCacheDir(), "picked_" + displayName.replaceAll("[^a-zA-Z0-9._-]", "_"));
+                    try (InputStream is = getContentResolver().openInputStream(uri);
+                         FileOutputStream fos = new FileOutputStream(cacheFile)) {
+                        byte[] buf = new byte[65536];
+                        int r;
+                        while ((r = is.read(buf)) != -1) {
+                            fos.write(buf, 0, r);
+                        }
+                    }
+                    final String safePath = JSONObject.quote(cacheFile.getAbsolutePath());
+                    final String safeName = JSONObject.quote(displayName);
+                    final long size = cacheFile.length();
+                    runOnUiThread(() -> webView.evaluateJavascript(
+                        "if(window.onNativeFilePicked)window.onNativeFilePicked(" + safePath + "," + safeName + "," + size + "," + JSONObject.quote(target) + ");",
+                        null
+                    ));
+                } catch (Exception e) {
+                    final String msg = JSONObject.quote(e.getMessage() != null ? e.getMessage() : "Lỗi đọc tệp");
+                    runOnUiThread(() -> webView.evaluateJavascript(
+                        "if(window.onNativeFilePickError)window.onNativeFilePickError(" + msg + ");",
+                        null
+                    ));
+                }
+            }).start();
+            return;
+        }
+        if (requestCode == FILE_CHOOSER_REQ && filePathCallback != null) {
+            Uri[] results = null;
+            if (resultCode == RESULT_OK && data != null) {
+                ClipData clipData = data.getClipData();
+                if (clipData != null && clipData.getItemCount() > 0) {
+                    results = new Uri[clipData.getItemCount()];
+                    for (int i = 0; i < clipData.getItemCount(); i++) {
+                        results[i] = clipData.getItemAt(i).getUri();
+                    }
+                } else if (data.getDataString() != null) {
+                    results = new Uri[]{Uri.parse(data.getDataString())};
+                }
+            }
+            filePathCallback.onReceiveValue(results);
+            filePathCallback = null;
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    public class NexusFSBridge {
+        @JavascriptInterface
+        public boolean hasStoragePermission() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                return Environment.isExternalStorageManager();
+            }
+            return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestStoragePermission() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try {
+                        Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                        intent.setData(Uri.parse("package:" + getPackageName()));
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        Intent intent = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                        startActivity(intent);
+                    }
+                } else {
+                    requestPermissions(new String[]{
+                            Manifest.permission.READ_EXTERNAL_STORAGE,
+                            Manifest.permission.WRITE_EXTERNAL_STORAGE
+                    }, STORAGE_PERM_REQ);
+                }
+            });
+        }
+
+
+        @JavascriptInterface
+        public void pickFileNative(String target) {
+            pendingPickTarget = target != null ? target : "edit";
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                try {
+                    startActivityForResult(Intent.createChooser(intent, "Chọn tệp"), NATIVE_PICK_ZIP_REQ);
+                } catch (Exception e) {
+                    webView.evaluateJavascript("if(window.onNativeFilePickError)window.onNativeFilePickError('Không mở được bộ chọn tệp');", null);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String getRootPath() {
+            return Environment.getExternalStorageDirectory().getAbsolutePath();
+        }
+
+        @JavascriptInterface
+        public String listDir(String path) {
+            JSONObject res = new JSONObject();
+            try {
+                File dir = new File(path);
+                if (!dir.exists() || !dir.isDirectory()) {
+                    res.put("ok", false);
+                    res.put("error", "Không mở được thư mục: " + path);
+                    return res.toString();
+                }
+                File[] list = dir.listFiles();
+                JSONArray items = new JSONArray();
+                if (list != null) {
+                    for (File f : list) {
+                        JSONObject o = new JSONObject();
+                        o.put("name", f.getName());
+                        o.put("path", f.getAbsolutePath());
+                        o.put("isDir", f.isDirectory());
+                        o.put("size", f.isDirectory() ? 0 : f.length());
+                        o.put("mtime", f.lastModified());
+                        items.put(o);
+                    }
+                }
+                res.put("ok", true);
+                res.put("path", dir.getAbsolutePath());
+                res.put("items", items);
+            } catch (Exception e) {
+                try {
+                    res.put("ok", false);
+                    res.put("error", e.getMessage());
+                } catch (Exception ignored) {}
+            }
+            return res.toString();
+        }
+
+        @JavascriptInterface
+        public String readText(String path) {
+            try {
+                File f = new File(path);
+                long max = Math.min(f.length(), 2 * 1024 * 1024);
+                byte[] buf = new byte[(int) max];
+                try (FileInputStream fis = new FileInputStream(f)) {
+                    int read = 0;
+                    while (read < buf.length) {
+                        int r = fis.read(buf, read, buf.length - read);
+                        if (r <= 0) break;
+                        read += r;
+                    }
+                    return new String(buf, 0, read, StandardCharsets.UTF_8);
+                }
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public String readFileBase64(String path) {
+            try {
+                File f = new File(path);
+                if (f.length() > 120L * 1024L * 1024L) {
+                    return "";
+                }
+                try (FileInputStream fis = new FileInputStream(f);
+                     ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                    byte[] tmp = new byte[16384];
+                    int r;
+                    while ((r = fis.read(tmp)) != -1) {
+                        bos.write(tmp, 0, r);
+                    }
+                    return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                }
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+
+        @JavascriptInterface
+        public String listZipEntries(String zipPath) {
+            JSONObject res = new JSONObject();
+            try (ZipFile zf = new ZipFile(zipPath)) {
+                JSONArray items = new JSONArray();
+                Enumeration<? extends ZipEntry> entries = zf.entries();
+                int count = 0;
+                while (entries.hasMoreElements() && count < 4000) {
+                    ZipEntry e = entries.nextElement();
+                    if (e.isDirectory()) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("name", e.getName());
+                    o.put("size", Math.max(0, e.getSize()));
+                    items.put(o);
+                    count++;
+                }
+                res.put("ok", true);
+                res.put("count", count);
+                res.put("items", items);
+            } catch (Exception e) {
+                try {
+                    res.put("ok", false);
+                    res.put("error", e.getMessage());
+                } catch (Exception ignored) {}
+            }
+            return res.toString();
+        }
+
+        @JavascriptInterface
+        public String readZipEntryBase64(String zipPath, String entryName) {
+            try (ZipFile zf = new ZipFile(zipPath)) {
+                ZipEntry e = zf.getEntry(entryName);
+                if (e == null) return "";
+                try (InputStream is = zf.getInputStream(e);
+                     ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                    byte[] buf = new byte[16384];
+                    int r;
+                    int total = 0;
+                    int maxBytes = 10 * 1024 * 1024; // 10MB cap per single entry
+                    while ((r = is.read(buf)) != -1 && total < maxBytes) {
+                        bos.write(buf, 0, r);
+                        total += r;
+                    }
+                    return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                }
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+
+        @JavascriptInterface
+        public String extractZip(String zipPath, String destDirPath) {
+            JSONObject res = new JSONObject();
+            int count = 0;
+            try {
+                File destDir = new File(destDirPath);
+                if (!destDir.exists()) destDir.mkdirs();
+                String canonicalDest = destDir.getCanonicalPath() + File.separator;
+                try (ZipFile zf = new ZipFile(zipPath)) {
+                    Enumeration<? extends ZipEntry> entries = zf.entries();
+                    byte[] buf = new byte[16384];
+                    while (entries.hasMoreElements()) {
+                        ZipEntry e = entries.nextElement();
+                        File outFile = new File(destDir, e.getName());
+                        String canonicalOut = outFile.getCanonicalPath();
+                        if (!canonicalOut.startsWith(canonicalDest) && !canonicalOut.equals(destDir.getCanonicalPath())) {
+                            continue; // skip ZipSlip
+                        }
+                        if (e.isDirectory()) {
+                            outFile.mkdirs();
+                        } else {
+                            File parent = outFile.getParentFile();
+                            if (parent != null && !parent.exists()) parent.mkdirs();
+                            try (InputStream is = zf.getInputStream(e);
+                                 FileOutputStream fos = new FileOutputStream(outFile)) {
+                                int r;
+                                while ((r = is.read(buf)) != -1) {
+                                    fos.write(buf, 0, r);
+                                }
+                            }
+                            count++;
+                        }
+                    }
+                }
+                res.put("ok", true);
+                res.put("count", count);
+            } catch (Exception e) {
+                try {
+                    res.put("ok", false);
+                    res.put("error", e.getMessage());
+                } catch (Exception ignored) {}
+            }
+            return res.toString();
+        }
+
+        @JavascriptInterface
+        public String createZip(String srcPathsJson, String destZipPath) {
+            JSONObject res = new JSONObject();
+            int count = 0;
+            try {
+                JSONArray arr = new JSONArray(srcPathsJson);
+                File destFile = new File(destZipPath);
+                File parent = destFile.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+                try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(destFile))) {
+                    byte[] buf = new byte[16384];
+                    for (int i = 0; i < arr.length(); i++) {
+                        File src = new File(arr.getString(i));
+                        if (!src.exists()) continue;
+                        count += zipRecursive(src, src.getName(), zos, buf);
+                    }
+                }
+                res.put("ok", true);
+                res.put("count", count);
+                res.put("path", destZipPath);
+            } catch (Exception e) {
+                try {
+                    res.put("ok", false);
+                    res.put("error", e.getMessage());
+                } catch (Exception ignored) {}
+            }
+            return res.toString();
+        }
+
+        private int zipRecursive(File file, String entryName, ZipOutputStream zos, byte[] buf) throws Exception {
+            if (file.isDirectory()) {
+                File[] children = file.listFiles();
+                int c = 0;
+                if (children == null || children.length == 0) {
+                    zos.putNextEntry(new ZipEntry(entryName + "/"));
+                    zos.closeEntry();
+                    return 0;
+                }
+                for (File child : children) {
+                    c += zipRecursive(child, entryName + "/" + child.getName(), zos, buf);
+                }
+                return c;
+            }
+            zos.putNextEntry(new ZipEntry(entryName));
+            try (FileInputStream fis = new FileInputStream(file)) {
+                int r;
+                while ((r = fis.read(buf)) != -1) {
+                    zos.write(buf, 0, r);
+                }
+            }
+            zos.closeEntry();
+            return 1;
+        }
+
+        @JavascriptInterface
+        public boolean copyPath(String srcPath, String destPath) {
+            try {
+                File src = new File(srcPath);
+                File dst = new File(destPath);
+                if (!src.exists()) return false;
+                return copyRecursive(src, dst);
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        private boolean copyRecursive(File src, File dst) throws Exception {
+            if (src.isDirectory()) {
+                if (!dst.exists()) dst.mkdirs();
+                File[] children = src.listFiles();
+                if (children != null) {
+                    for (File c : children) {
+                        copyRecursive(c, new File(dst, c.getName()));
+                    }
+                }
+                return true;
+            }
+            File parent = dst.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            try (FileInputStream fis = new FileInputStream(src);
+                 FileOutputStream fos = new FileOutputStream(dst)) {
+                byte[] buf = new byte[16384];
+                int r;
+                while ((r = fis.read(buf)) != -1) {
+                    fos.write(buf, 0, r);
+                }
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean movePath(String srcPath, String destPath) {
+            try {
+                File src = new File(srcPath);
+                File dst = new File(destPath);
+                if (!src.exists()) return false;
+                if (src.renameTo(dst)) return true;
+                if (copyRecursive(src, dst)) {
+                    return deleteRecursive(src);
+                }
+                return false;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String getInfo(String path) {
+            JSONObject res = new JSONObject();
+            try {
+                File f = new File(path);
+                if (!f.exists()) {
+                    res.put("ok", false);
+                    return res.toString();
+                }
+                res.put("ok", true);
+                res.put("name", f.getName());
+                res.put("path", f.getAbsolutePath());
+                res.put("isDir", f.isDirectory());
+                res.put("size", f.isDirectory() ? dirSize(f, 0) : f.length());
+                res.put("mtime", f.lastModified());
+                res.put("canRead", f.canRead());
+                res.put("canWrite", f.canWrite());
+            } catch (Exception e) {
+                try { res.put("ok", false); } catch (Exception ignored) {}
+            }
+            return res.toString();
+        }
+
+        private long dirSize(File f, int depth) {
+            if (depth > 8) return 0;
+            long sum = 0;
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File c : children) {
+                    sum += c.isDirectory() ? dirSize(c, depth + 1) : c.length();
+                }
+            }
+            return sum;
+        }
+
+        @JavascriptInterface
+        public boolean writeText(String path, String content) {
+            try {
+                File f = new File(path);
+                File parent = f.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+                try (FileOutputStream fos = new FileOutputStream(f)) {
+                    fos.write(content.getBytes(StandardCharsets.UTF_8));
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean mkdir(String path) {
+            try {
+                return new File(path).mkdirs();
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean rename(String oldPath, String newPath) {
+            try {
+                return new File(oldPath).renameTo(new File(newPath));
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean deletePath(String path) {
+            return deleteRecursive(new File(path));
+        }
+
+        private boolean deleteRecursive(File f) {
+            if (f == null || !f.exists()) return false;
+            if (f.isDirectory()) {
+                File[] children = f.listFiles();
+                if (children != null) {
+                    for (File c : children) deleteRecursive(c);
+                }
+            }
+            return f.delete();
+        }
+    }
+}

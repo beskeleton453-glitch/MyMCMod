@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "nexus-ai-studio": {
+      "command": "python3",
+      "args": ["mcp-server/server.py"],
+      "env": {
+        "NEXUS_WORKSPACE": "."
+      }
+    }
+  }
+}
