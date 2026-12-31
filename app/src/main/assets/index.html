@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nexus Studio v9.0</title>
+  <title>Nexus Studio v11.0 (70 MCP Tools)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
@@ -78,7 +78,7 @@
       <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center text-[#051d12] font-black text-base shadow">N</div>
       <div class="min-w-0">
         <div class="text-sm font-bold text-white">Nexus Studio</div>
-        <div class="text-[11px] text-zinc-400">Edit · Build · MCP · Git</div>
+        <div class="text-[11px] text-zinc-400">Edit · Build · 70 Tools · MCP · Git</div>
       </div>
     </div>
 
@@ -90,6 +90,10 @@
       <button data-nav="build" class="side-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-left">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
         <span>Build</span>
+      </button>
+      <button data-nav="tools" class="side-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-left">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>Tools (70)</span>
       </button>
       <button data-nav="mcp" class="side-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-left">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
@@ -134,8 +138,9 @@
         <div id="ae-sync-bar" class="px-3.5 py-2 border-b border-white/10 bg-[#14171d] flex items-center justify-between gap-2 shrink-0">
           <div id="ae-sync-status" class="text-[11px] text-zinc-400 truncate">MCP Bridge: chưa đồng bộ</div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="ae-btn-sync-mcp" class="h-7 px-2.5 rounded-lg bg-[#1f2430] border border-white/10 text-[11px] font-semibold text-cyan-300">Đồng bộ MCP</button>
-            <button id="ae-btn-apply-patches" class="hidden h-7 px-2.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-bold text-emerald-300">Áp dụng bản vá AI (0)</button>
+            <button id="ae-btn-sync-mcp" class="h-7 px-2.5 rounded-lg bg-[#1f2430] border border-white/10 text-[11px] font-semibold text-cyan-300">Đồng bộ</button>
+            <button id="ae-btn-clear-file" class="hidden h-7 px-2.5 rounded-lg bg-rose-500/15 border border-rose-400/35 text-[11px] font-semibold text-rose-300">Xóa</button>
+            <button id="ae-btn-apply-patches" class="hidden h-7 px-2.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-bold text-emerald-300">Vá AI (0)</button>
           </div>
         </div>
 
@@ -222,6 +227,77 @@
         </div>
       </section>
 
+      <!-- ================= 2.5. PRO TOOLS SUITE (70 MCP v5.2 + OFFSET + NDK/.SO) ================= -->
+      <section id="view-tools" class="app-view hidden h-full flex flex-col overflow-hidden bg-[#111317]">
+        <header class="h-14 px-4 border-b border-white/10 bg-[#151820] flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <h1 class="text-sm font-bold text-white truncate">Nexus Studio v11.0 · Kho 70 Tool &amp; Offset/NDK</h1>
+            <p class="text-[11px] text-zinc-400 truncate">Đồng bộ trực tiếp MCP Worker v5.2.0 · Chạy offline hoặc nối Worker thật</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">70 Tools</span>
+        </header>
+        <div class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <!-- Offset Finder Card -->
+            <div class="card rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-bold text-amber-300 uppercase tracking-wider">Offset Finder &amp; Header Parser</div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">Offline / Native</span>
+              </div>
+              <textarea id="nx-hex-buf" rows="2" class="w-full bg-[#0b0e14] border border-white/10 rounded-lg px-2.5 py-2 mono text-[11px] text-zinc-200">7F 45 4C 46 02 01 01 00 00 00 00 00 00 00 00 00 03 00 B7 00 DE AD BE EF 39 05 00 00 4E 65 78 75 73</textarea>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="nx-aob-pat" type="text" value="DE ?? BE EF" placeholder="AOB / Hex (vd: DE ?? BE EF)" class="bg-[#0b0e14] border border-white/10 rounded-lg px-2.5 py-1.5 mono text-[11px] text-zinc-200" />
+                <input id="nx-str-q" type="text" value="Nexus" placeholder="Tìm byte offset chuỗi" class="bg-[#0b0e14] border border-white/10 rounded-lg px-2.5 py-1.5 mono text-[11px] text-zinc-200" />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="nx-btn-find-off" class="px-3 py-1.5 rounded-lg accent-bg text-xs font-semibold">Tìm Offset</button>
+                <button id="nx-btn-parse-hdr" class="px-3 py-1.5 rounded-lg elev text-xs font-semibold text-zinc-200">Đọc Header ELF/DEX</button>
+              </div>
+              <pre id="nx-off-out" class="bg-[#090c12] border border-white/10 rounded-lg p-2.5 mono text-[11px] text-emerald-300 max-h-40 overflow-auto whitespace-pre-wrap"></pre>
+            </div>
+
+            <!-- JNI / NDK .so Stub Generator -->
+            <div class="card rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-bold text-rose-300 uppercase tracking-wider">Android NDK / JNI (.so) Stub</div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-semibold">CMake / ABI</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="nx-jni-pkg" type="text" value="com.nexus.nativeapp" placeholder="Package name" class="bg-[#0b0e14] border border-white/10 rounded-lg px-2.5 py-1.5 mono text-[11px] text-zinc-200" />
+                <input id="nx-jni-cls" type="text" value="NativeBridge" placeholder="Class name" class="bg-[#0b0e14] border border-white/10 rounded-lg px-2.5 py-1.5 mono text-[11px] text-zinc-200" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="nx-jni-fn" type="text" value="getVersion" placeholder="Method name" class="bg-[#0b0e14] border border-white/10 rounded-lg px-2.5 py-1.5 mono text-[11px] text-zinc-200" />
+                <select id="nx-jni-ret" class="bg-[#0b0e14] border border-white/10 rounded-lg px-2.5 py-1.5 mono text-[11px] text-zinc-200">
+                  <option value="String">String</option>
+                  <option value="int">int</option>
+                  <option value="boolean">boolean</option>
+                  <option value="long">long</option>
+                  <option value="float">float</option>
+                  <option value="double">double</option>
+                  <option value="void">void</option>
+                </select>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="nx-btn-gen-jni" class="px-3 py-1.5 rounded-lg accent-bg text-xs font-semibold">Sinh JNI Stub</button>
+                <button id="nx-btn-copy-jni" class="px-3 py-1.5 rounded-lg elev text-xs font-semibold text-zinc-200">Copy</button>
+              </div>
+              <pre id="nx-jni-out" class="bg-[#090c12] border border-white/10 rounded-lg p-2.5 mono text-[11px] text-emerald-300 max-h-40 overflow-auto whitespace-pre-wrap"></pre>
+            </div>
+          </div>
+
+          <!-- 70 Tool Catalog -->
+          <div class="card rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-white uppercase tracking-wider">Danh mục 70 MCP Tool (v5.2.0)</div>
+              <input id="nx-tool-search" type="text" placeholder="Tìm tool (vd: offset, smali, ndk, hex, delete)..." class="bg-[#0b0e14] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-zinc-200 w-full sm:w-64" />
+            </div>
+            <div id="nx-tool-chips" class="flex flex-wrap gap-1.5"></div>
+            <div id="nx-tool-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- ================= 3. MCP STUDIO BRIDGE (EXACT RO-STUDIO DESIGN) ================= -->
       <section id="view-mcp" class="app-view hidden h-full overflow-y-auto p-3 sm:p-5 bg-[#111317]">
         <div class="max-w-3xl mx-auto panel rounded-2xl overflow-hidden shadow-2xl border border-slate-700/80">
@@ -290,10 +366,11 @@
           </div>
           <div id="subtab-activity" class="mcp-subtab hidden p-4 space-y-3">
             <div class="flex gap-2">
-              <select id="mcp-tool-select" class="flex-1 bg-[#0b0e14] border border-slate-700 rounded-lg px-2.5 py-2 text-xs"><option value="tools/list">tools/list</option><option value="list_files">list_files</option></select>
+              <select id="mcp-tool-select" class="flex-1 bg-[#0b0e14] border border-slate-700 rounded-lg px-2.5 py-2 text-xs mono"></select>
               <button id="btn-mcp-call" class="px-3 py-2 rounded-lg accent-bg text-xs font-semibold">Chạy</button>
             </div>
-            <pre id="mcp-output" class="bg-[#090c12] border border-slate-800 rounded-lg p-3 mono text-[11px] text-emerald-300">{ "status": "ready" }</pre>
+            <textarea id="mcp-tool-args" rows="4" class="w-full bg-[#0b0e14] border border-slate-700 rounded-lg px-3 py-2 mono text-[11px] text-slate-200" placeholder='{"offset":"0x18"}'>{}</textarea>
+            <pre id="mcp-output" class="bg-[#090c12] border border-slate-800 rounded-lg p-3 mono text-[11px] text-emerald-300 max-h-64 overflow-auto whitespace-pre-wrap">{ "status": "ready", "worker": "v5.2.0", "tools": 70 }</pre>
           </div>
         </div>
       </section>
@@ -358,7 +435,7 @@
     </main>
 
     <!-- Mobile Bottom Navigation Bar (4 clean tabs) -->
-    <nav id="mobile-nav" class="lg:hidden h-16 shrink-0 bg-[#151820] border-t border-white/10 grid grid-cols-4 px-2">
+    <nav id="mobile-nav" class="lg:hidden h-16 shrink-0 bg-[#151820] border-t border-white/10 grid grid-cols-5 px-1">
       <button data-nav="apkedit" class="mob-btn active flex flex-col items-center justify-center gap-0.5">
         <span class="mob-pill px-4 py-1 rounded-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></span>
         <span class="text-[10px] font-semibold">Edit</span>
@@ -366,6 +443,10 @@
       <button data-nav="build" class="mob-btn flex flex-col items-center justify-center gap-0.5">
         <span class="mob-pill px-4 py-1 rounded-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></span>
         <span class="text-[10px] font-semibold">Build</span>
+      </button>
+      <button data-nav="tools" class="mob-btn flex flex-col items-center justify-center gap-0.5">
+        <span class="mob-pill px-3 py-1 rounded-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg></span>
+        <span class="text-[10px] font-semibold">Tools</span>
       </button>
       <button data-nav="mcp" class="mob-btn flex flex-col items-center justify-center gap-0.5">
         <span class="mob-pill px-4 py-1 rounded-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></span>
@@ -549,6 +630,7 @@
       if (v === "mcp") renderBridgeUI();
       if (v === "build") renderStagedList();
       updateSideStatus();
+      if (typeof saveAppState === "function") saveAppState();
     }
     document.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => switchView(b.dataset.nav)));
 
@@ -576,6 +658,12 @@
       wrap.appendChild(bubble);
       box.appendChild(wrap);
       box.scrollTop = box.scrollHeight;
+      if (!window._restoringChat) {
+        state.aeChatHistory = Array.isArray(state.aeChatHistory) ? state.aeChatHistory : [];
+        state.aeChatHistory.push({ role, text: String(text || "").slice(0, 4000) });
+        if (state.aeChatHistory.length > 40) state.aeChatHistory = state.aeChatHistory.slice(-40);
+        if (typeof saveAppState === "function") saveAppState();
+      }
     }
 
     function updateAeStats() {
@@ -886,18 +974,29 @@
         if (!commitRes.ok) throw new Error(`Lỗi đọc commit gốc (HTTP ${commitRes.status})`);
         const baseTreeSha = (await commitRes.json()).tree.sha;
 
-        // 2. Upload all blobs (NO commit triggered yet!)
+        // 2. Upload all blobs in parallel batches of 8 (fast on mobile, still 1 single commit!)
         const treeItems = [];
-        for (const p of keys) {
-          const bRes = await fetch(`${api}/git/blobs`, {
-            method: "POST",
-            headers: h,
-            body: JSON.stringify({ content: state.staged[p].base64, encoding: "base64" })
-          });
-          if (!bRes.ok) throw new Error(`Lỗi tải blob ${p} (HTTP ${bRes.status})`);
-          const blobSha = (await bRes.json()).sha;
-          treeItems.push({ path: p, mode: "100644", type: "blob", sha: blobSha });
+        const CONCURRENCY = 8;
+        let done = 0;
+        const pushBtn = document.getElementById("bd-btn-push");
+        for (let i = 0; i < keys.length; i += CONCURRENCY) {
+          const chunk = keys.slice(i, i + CONCURRENCY);
+          const batchRes = await Promise.all(chunk.map(async p => {
+            const bRes = await fetch(`${api}/git/blobs`, {
+              method: "POST",
+              headers: h,
+              body: JSON.stringify({ content: state.staged[p].base64, encoding: "base64" })
+            });
+            if (!bRes.ok) throw new Error(`Lỗi tải blob ${p} (HTTP ${bRes.status})`);
+            const blobSha = (await bRes.json()).sha;
+            done++;
+            if (pushBtn) pushBtn.textContent = `${done}/${keys.length}...`;
+            return { path: p, mode: "100644", type: "blob", sha: blobSha };
+          }));
+          treeItems.push(...batchRes);
+          bdLog(`Đã tải ${done}/${keys.length} tệp...`);
         }
+        if (pushBtn) pushBtn.textContent = "Đẩy & Build";
 
         // 3. Create 1 new tree with ALL files replaced/added together
         const treeRes = await fetch(`${api}/git/trees`, {
@@ -981,10 +1080,15 @@
       const out = document.getElementById("mcp-output");
       out.textContent = "Đang gọi MCP Worker thật...";
       try {
+        let toolArgs = {};
+        const argsEl = document.getElementById("mcp-tool-args");
+        if (argsEl && argsEl.value.trim()) {
+          try { toolArgs = JSON.parse(argsEl.value); } catch (e) { out.textContent = "JSON arguments không hợp lệ: " + e.message; return; }
+        }
         const res = await fetch(fullRelayUrl(), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: m === "tools/list" ? "tools/list" : "tools/call", params: m === "tools/list" ? {} : { name: "ping", arguments: {} } })
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: m === "tools/list" ? "tools/list" : "tools/call", params: m === "tools/list" ? {} : { name: m, arguments: toolArgs } })
         });
         out.textContent = await res.text();
       } catch (err) {
@@ -1149,6 +1253,9 @@
         });
         const data = await r.json();
         if (!r.ok || !data.ok) throw new Error(data.error || `HTTP ${r.status}`);
+        if (!data.workspace_repo) {
+          throw new Error(`Worker đang chạy bản cũ (${data.version || "v2.0"}). Hãy upload worker.js v3.0 lên repo nexus-mcp rồi chờ Cloudflare deploy xanh!`);
+        }
 
         // Fulfill any pending read requests from Gemini automatically!
         const reqs = Array.isArray(data.read_requests) ? data.read_requests : [];
@@ -1205,6 +1312,7 @@
         } else if (state.aeZip) {
           for (const pt of patches) {
             if (pt.action === "delete") state.aeZip.remove(pt.path);
+            else if (pt.action === "rename" && pt.new_path) { const f = state.aeZip.file(pt.path); if (f) { const data = await f.async("uint8array"); state.aeZip.file(pt.new_path, data); state.aeZip.remove(pt.path); } }
             else if (pt.encoding === "base64") state.aeZip.file(pt.path, pt.content, { base64: true });
             else state.aeZip.file(pt.path, pt.content || "");
           }
@@ -1233,9 +1341,274 @@
     document.getElementById("ae-btn-sync-mcp").onclick = () => syncLoadedSessionToMcp(false);
     document.getElementById("ae-btn-apply-patches").onclick = () => applyAiPatches();
 
+
+    // ================= PERSISTENCE (NO RESET ON EXIT) & CLEAR FILE (v9.1) =================
+    const STATE_KEY = "nexus_studio_state_v91";
+
+    function updateClearFileBtn() {
+      const btn = document.getElementById("ae-btn-clear-file");
+      if (!btn) return;
+      btn.classList.toggle("hidden", !state.aeName && !state.aeEntries.length);
+    }
+
+    function saveAppState() {
+      try {
+        const payload = {
+          view: state.view,
+          relayBase: state.relayBase,
+          connectCode: state.connectCode,
+          serverName: state.serverName,
+          ghUser: state.ghUser,
+          ghRepo: state.ghRepo,
+          ghBranch: state.ghBranch,
+          aeName: state.aeName,
+          aeNativePath: state.aeNativePath,
+          aeEntries: state.aeEntries.slice(0, 2500),
+          aeSizes: (() => {
+            const out = {};
+            state.aeEntries.slice(0, 1500).forEach(k => { if (state.aeSizes[k]) out[k] = state.aeSizes[k]; });
+            return out;
+          })(),
+          aeChatHistory: (state.aeChatHistory || []).slice(-35),
+          lastSyncText: (document.getElementById("ae-sync-status")?.textContent || "")
+        };
+        localStorage.setItem(STATE_KEY, JSON.stringify(payload));
+        if (state.ghToken) localStorage.setItem("nexus_gh_tok", state.ghToken);
+      } catch (_) {}
+    }
+
+    function restoreAppState() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (p.relayBase) {
+          state.relayBase = p.relayBase;
+          const rb = document.getElementById("cfg-relay-base");
+          if (rb) rb.value = p.relayBase;
+        }
+        if (p.connectCode) state.connectCode = p.connectCode;
+        if (p.serverName) state.serverName = p.serverName;
+        if (p.ghUser) state.ghUser = p.ghUser;
+        if (p.ghRepo) state.ghRepo = p.ghRepo;
+        if (p.ghBranch) state.ghBranch = p.ghBranch;
+
+        // Restore Edit session if file still exists (native) or list was cached
+        if (p.aeName && Array.isArray(p.aeEntries) && p.aeEntries.length) {
+          let nativeOk = true;
+          if (p.aeNativePath && HAS_NATIVE_FS && typeof window.NexusFS.getInfo === "function") {
+            try { nativeOk = JSON.parse(window.NexusFS.getInfo(p.aeNativePath)).ok === true; } catch (_) { nativeOk = false; }
+          }
+          state.aeName = p.aeName;
+          state.aeNativePath = nativeOk ? (p.aeNativePath || "") : "";
+          state.aeEntries = p.aeEntries;
+          state.aeSizes = p.aeSizes || {};
+          document.getElementById("ae-subtitle").textContent = `${p.aeName} · ${p.aeEntries.length} tệp` + (nativeOk ? "" : " (cần nạp lại để vá)");
+          updateAeStats();
+          renderAeFileList();
+        }
+
+        // Restore chat history
+        if (Array.isArray(p.aeChatHistory) && p.aeChatHistory.length) {
+          state.aeChatHistory = p.aeChatHistory;
+          window._restoringChat = true;
+          const box = document.getElementById("ae-chat-messages");
+          if (box) {
+            box.innerHTML = "";
+            p.aeChatHistory.forEach(m => addChatMsg(m.role === "user" ? "user" : "ai", m.text));
+          }
+          window._restoringChat = false;
+        }
+
+        if (p.lastSyncText) setSyncStatus(p.lastSyncText, p.lastSyncText.startsWith("Đã đồng bộ"));
+        if (p.view && ["apkedit", "build", "mcp", "github"].includes(p.view)) {
+          state.view = p.view;
+          document.querySelectorAll(".app-view").forEach(el => el.classList.toggle("hidden", el.id !== `view-${p.view}`));
+          document.querySelectorAll("#desktop-nav [data-nav], #mobile-nav [data-nav]").forEach(b => b.classList.toggle("active", b.dataset.nav === p.view));
+        }
+
+        // Restore GitHub repo selector UI & refresh silently in background
+        if (state.ghToken) {
+          const rs = document.getElementById("gh-repo-select");
+          if (rs && state.ghRepo) {
+            rs.innerHTML = `<option value="${esc(state.ghRepo)}">${esc(state.ghRepo)}</option>`;
+            rs.value = state.ghRepo;
+          }
+          if (typeof loadGitHubRepos === "function") {
+            setTimeout(() => { loadGitHubRepos().catch(() => {}); }, 400);
+          }
+        }
+      } catch (_) {}
+      updateClearFileBtn();
+    }
+
+    function clearLoadedArchive() {
+      const oldPath = state.aeNativePath;
+      if (oldPath && HAS_NATIVE_FS && typeof window.NexusFS.deletePath === "function") {
+        try { window.NexusFS.deletePath(oldPath); } catch (_) {}
+      }
+      state.aeNativePath = "";
+      state.aeName = "";
+      state.aeZip = null;
+      state.aeFiles = {};
+      state.aeSizes = {};
+      state.aeEntries = [];
+      document.getElementById("ae-subtitle").textContent = "Chưa nạp gói nào";
+      document.getElementById("ae-file-filter").value = "";
+      document.getElementById("ae-files-drawer").classList.add("hidden");
+      document.getElementById("apkedit-file-input").value = "";
+      updateAeStats();
+      renderAeFileList();
+      updatePatchButton(0);
+      setSyncStatus("MCP Bridge: chưa đồng bộ");
+      updateClearFileBtn();
+      saveAppState();
+      toast("Đã xóa file đã nạp");
+    }
+
+    document.getElementById("ae-btn-clear-file").onclick = clearLoadedArchive;
+    window.addEventListener("pagehide", saveAppState);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) saveAppState(); });
+
+    // Hook clear button visibility after loading files
+    const _origSync = syncLoadedSessionToMcp;
+    syncLoadedSessionToMcp = async function(silent) {
+      updateClearFileBtn();
+      saveAppState();
+      return _origSync(silent);
+    };
+
+    // Persist GitHub repo/branch selection changes
+    document.getElementById("gh-repo-select").addEventListener("change", saveAppState);
+    const _brSel = document.getElementById("gh-branch-select");
+    if (_brSel) _brSel.addEventListener("change", saveAppState);
+
+    restoreAppState();
     renderBridgeUI();
     renderStagedList();
     updateSideStatus();
+  </script>
+
+  <script>
+    (function () {
+      const NEXUS_V52_TOOLS = [{"name": "ping", "description": "Check Nexus MCP v5.0 health, tool count, and GitHub status.", "inputSchema": {"type": "object", "properties": {}}}, {"name": "app_get_session", "description": "Read metadata & entry tree of the APK/JAR/ZIP currently loaded in Nexus AI Studio app. Call FIRST whenever editing the user's loaded file.", "inputSchema": {"type": "object", "properties": {"filter": {"type": "string"}, "limit": {"type": "number"}}}}, {"name": "app_search_entries", "description": "Search file paths inside the loaded APK/JAR/ZIP using keyword or regex (e.g. manifest|\\.so$|activity|login|key).", "inputSchema": {"type": "object", "properties": {"pattern": {"type": "string"}, "limit": {"type": "number"}}, "required": ["pattern"]}}, {"name": "app_read_entry", "description": "Read a file inside the loaded APK/JAR/ZIP. If not yet uploaded, automatically queues a read request for the app.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}, {"name": "app_inspect_manifest", "description": "Inspect synced AndroidManifest.xml (decoded AXML or plain XML): detects existing permissions, components, and missing common permissions like SYSTEM_ALERT_WINDOW/INTERNET/MANAGE_EXTERNAL_STORAGE.", "inputSchema": {"type": "object", "properties": {}}}, {"name": "app_edit_text_entry", "description": "Surgical find/replace or append/prepend inside a synced text file and automatically queue the modified file as a patch back to the app.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "find": {"type": "string", "description": "Exact string to replace (optional if using append/prepend)"}, "replace": {"type": "string"}, "append": {"type": "string"}, "prepend": {"type": "string"}, "replace_all": {"type": "boolean"}, "summary": {"type": "string"}}, "required": ["path"]}}, {"name": "app_add_permission", "description": "Add one or more Android <uses-permission> entries into AndroidManifest.xml (plain XML) or queue a safe manifest-permissions patch note if original manifest is binary AXML.", "inputSchema": {"type": "object", "properties": {"permissions": {"type": "array", "items": {"type": "string"}, "description": "e.g. ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.INTERNET']"}}, "required": ["permissions"]}}, {"name": "app_generate_gui_key_module", "description": "Generate a complete Android floating GUI + Key Gate + Overlay Service module (like ModMenu/BMG style). Can push to a separate GitHub repo for APK build OR queue into the workspace patch list.", "inputSchema": {"type": "object", "properties": {"title": {"type": "string"}, "package_name": {"type": "string"}, "valid_keys": {"type": "array", "items": {"type": "string"}}, "tabs": {"type": "array", "items": {"type": "string"}}, "target_repo": {"type": "string", "description": "Optional non-Studio owner/repo to push directly to"}, "queue_as_patch": {"type": "boolean", "description": "Queue generated files into Nexus workspace patches"}}}}, {"name": "app_queue_patch", "description": "Queue replace / add / delete / rename patches to apply straight into the loaded APK/JAR/ZIP in Nexus Studio app (native streaming ZipFile repack).", "inputSchema": {"type": "object", "properties": {"summary": {"type": "string"}, "patches": {"type": "array", "items": {"type": "object", "properties": {"path": {"type": "string"}, "action": {"type": "string", "enum": ["replace", "add", "delete", "rename"]}, "new_path": {"type": "string", "description": "Required when action=rename"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}}, "required": ["path", "action"]}}}, "required": ["patches"]}}, {"name": "app_clear_session", "description": "Clear pending patches and/or read requests in the workspace bridge.", "inputSchema": {"type": "object", "properties": {"clear_patches": {"type": "boolean"}, "clear_requests": {"type": "boolean"}}}}, {"name": "github_list_repos", "description": "List accessible GitHub repositories.", "inputSchema": {"type": "object", "properties": {"token": {"type": "string"}}}}, {"name": "github_create_repo", "description": "Create a brand-new GitHub repo (never overwrites MyMCMod Studio) with optional CI build template.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "description": {"type": "string"}, "private": {"type": "boolean"}, "template": {"type": "string", "enum": ["android_apk", "android_overlay_mod", "android_ndk_so", "minecraft_java_mod", "minecraft_bedrock_addon", "web_app", "python_cli", "node_js"]}, "package_name": {"type": "string"}}, "required": ["name"]}}, {"name": "github_init_build_template", "description": "Add a working CI build workflow & starter files to an existing non-Studio repo.", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "template": {"type": "string", "enum": ["android_apk", "android_overlay_mod", "android_ndk_so", "minecraft_java_mod", "minecraft_bedrock_addon", "web_app", "python_cli", "node_js"]}, "name": {"type": "string"}, "package_name": {"type": "string"}, "branch": {"type": "string"}}, "required": ["repo", "template"]}}, {"name": "github_search_repo_files", "description": "List/search all file paths across an entire GitHub repo tree recursively.", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "branch": {"type": "string"}, "pattern": {"type": "string"}}, "required": ["repo"]}}, {"name": "github_list_files", "description": "List files in a GitHub repo directory.", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "path": {"type": "string"}, "branch": {"type": "string"}, "token": {"type": "string"}}, "required": ["repo"]}}, {"name": "github_read_file", "description": "Read a UTF-8 file from a GitHub repo.", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "path": {"type": "string"}, "branch": {"type": "string"}, "token": {"type": "string"}}, "required": ["repo", "path"]}}, {"name": "github_push_atomic", "description": "Push/delete multiple files in 1 atomic commit (parallel 8x blobs). Protects MyMCMod Studio repo unless allow_studio_overwrite=true.", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "branch": {"type": "string"}, "message": {"type": "string"}, "allow_studio_overwrite": {"type": "boolean"}, "delete_paths": {"type": "array", "items": {"type": "string"}}, "files": {"type": "array", "items": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}}, "required": ["path", "content"]}}, "token": {"type": "string"}}, "required": ["repo"]}}, {"name": "github_get_build_status", "description": "Fetch GitHub Actions run status, failed steps, and downloadable artifacts.", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "limit": {"type": "number"}, "token": {"type": "string"}}, "required": ["repo"]}}, {"name": "github_trigger_build", "description": "Dispatch a GitHub Actions workflow.", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "workflow": {"type": "string"}, "branch": {"type": "string"}, "token": {"type": "string"}}, "required": ["repo", "workflow"]}}, {"name": "validate_code", "description": "Static syntax validator (JSON, YAML, JS/TS, Java/Kotlin, HTML, XML).", "inputSchema": {"type": "object", "properties": {"filename": {"type": "string"}, "code": {"type": "string"}}, "required": ["filename", "code"]}}, {"name": "auto_fix_code", "description": "Auto-fix common syntax errors and re-validate.", "inputSchema": {"type": "object", "properties": {"filename": {"type": "string"}, "code": {"type": "string"}}, "required": ["filename", "code"]}}, {"name": "fetch_url_text", "description": "Fetch public HTTPS docs or URL text.", "inputSchema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}, {"name": "app_generate_svg_asset", "description": "Generate a clean SVG image or Android Vector Drawable XML icon/banner/button and queue it straight into the workspace patch list (or push to a non-Studio GitHub repo).", "inputSchema": {"type": "object", "properties": {"filename": {"type": "string", "description": "Target path, e.g. res/drawable/ic_nexus.xml or assets/logo.svg"}, "format": {"type": "string", "enum": ["svg", "android_vector"], "description": "Default svg"}, "label": {"type": "string", "description": "Short text/initials to display"}, "primary_color": {"type": "string", "description": "Hex color, e.g. #10b981"}, "bg_color": {"type": "string", "description": "Hex color, e.g. #111317"}, "width": {"type": "number"}, "height": {"type": "number"}, "target_repo": {"type": "string"}, "queue_as_patch": {"type": "boolean"}}, "required": ["filename"]}}, {"name": "app_add_string_resource", "description": "Add or update <string name=\"...\"> entries in res/values/strings.xml (or queue a clean strings patch file).", "inputSchema": {"type": "object", "properties": {"entries": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "value": {"type": "string"}}, "required": ["name", "value"]}}, "path": {"type": "string", "description": "Default res/values/strings.xml"}}, "required": ["entries"]}}, {"name": "app_add_color_resource", "description": "Add or update <color name=\"...\"> entries in res/values/colors.xml.", "inputSchema": {"type": "object", "properties": {"entries": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "value": {"type": "string"}}, "required": ["name", "value"]}}, "path": {"type": "string", "description": "Default res/values/colors.xml"}}, "required": ["entries"]}}, {"name": "app_dump_strings", "description": "Extract readable UI/config text strings (UTF-8/ASCII) with character offsets from a synced file entry or provided text for localization and inspection.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string", "description": "Synced entry path (optional if text is provided)"}, "text": {"type": "string", "description": "Optional raw text to extract strings from"}, "min_length": {"type": "number", "description": "Default 4"}, "limit": {"type": "number", "description": "Default 200"}}}}, {"name": "app_file_checksum", "description": "Compute SHA-256 hash, byte size, and line count for a synced file entry or raw text content to verify integrity before/after editing.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "text": {"type": "string"}}}}, {"name": "app_diff_entries", "description": "Compare original vs modified text line-by-line to review changes before queuing a patch.", "inputSchema": {"type": "object", "properties": {"original": {"type": "string"}, "modified": {"type": "string"}, "max_lines": {"type": "number", "description": "Default 120"}}, "required": ["original", "modified"]}}, {"name": "app_batch_replace", "description": "Run find/replace across multiple synced text entries in one call and queue all updated files as patches.", "inputSchema": {"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}, "description": "Synced entry paths to update"}, "find": {"type": "string"}, "replace": {"type": "string"}, "summary": {"type": "string"}}, "required": ["paths", "find", "replace"]}}, {"name": "app_inspect_archive_structure", "description": "Analyze folder structure, extension breakdown, and entry counts of the APK/JAR/ZIP currently loaded in Nexus AI Studio.", "inputSchema": {"type": "object", "properties": {}}}, {"name": "app_list_synced_files", "description": "List all files currently cached inside workspace files/ (ready for immediate reading, dissecting, or editing without waiting for app sync).", "inputSchema": {"type": "object", "properties": {"filter": {"type": "string"}}}}, {"name": "app_dissect_entry", "description": "Deeply dissect/analyze any synced file (XML/Manifest, JSON, Smali, Java/Kotlin/JS/TS/Python/C/Go, Properties, Text). Extracts structure, classes, methods, imports, URLs, IPs, permissions, package refs, and TODO/security notes.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "text": {"type": "string", "description": "Optional raw content to dissect directly"}}}}, {"name": "app_read_entry_lines", "description": "Read a specific line range of a synced file (including latest pending patch state) with line numbers.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "start_line": {"type": "number", "description": "1-indexed, default 1"}, "end_line": {"type": "number", "description": "1-indexed, default start_line + 199"}}, "required": ["path"]}}, {"name": "app_search_in_content", "description": "Search text or regex INSIDE the content of synced files (or latest pending patches), returning matching lines, line numbers, and context.", "inputSchema": {"type": "object", "properties": {"pattern": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}, "description": "Optional subset of paths; omit to scan all synced files"}, "is_regex": {"type": "boolean", "description": "Default false (literal search)"}, "case_sensitive": {"type": "boolean", "description": "Default false"}, "context_lines": {"type": "number", "description": "Default 1"}, "limit": {"type": "number", "description": "Max total matches, default 80"}}, "required": ["pattern"]}}, {"name": "app_find_urls_and_secrets", "description": "Scan synced files for hardcoded URLs, API endpoints, IP addresses, webhooks, API keys/tokens, email addresses, and debug flags.", "inputSchema": {"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}, "description": "Optional subset; omit to scan all synced files"}}}}, {"name": "app_inspect_smali", "description": "Dissect a .smali file: class header, superclass, interfaces, fields, methods (signatures, lines, invoke calls, const-strings, returns), and highlights license/key/auth/ads/root/ssl checks.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "text": {"type": "string"}}}}, {"name": "app_hex_inspect", "description": "Inspect a synced entry (UTF-8 or base64) or raw base64/text as a hex dump + ASCII table at any byte offset/length.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}, "offset": {"type": "number", "description": "Byte offset, default 0"}, "length": {"type": "number", "description": "Max 2048, default 256"}}}}, {"name": "app_write_entry", "description": "Create a brand-new file or completely overwrite/remake an existing file in the APK/JAR/ZIP patch queue (supports utf8 or base64, optional auto_fix & validation).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "action": {"type": "string", "enum": ["add", "replace"], "description": "Auto-detected if omitted"}, "encoding": {"type": "string", "enum": ["utf8", "base64"], "description": "Default utf8"}, "auto_fix": {"type": "boolean"}, "summary": {"type": "string"}}, "required": ["path", "content"]}}, {"name": "app_edit_entry_lines", "description": "Surgically edit a synced file (or latest pending patch) by exact 1-indexed line numbers: replace_lines, insert_before, insert_after, or delete_lines.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "mode": {"type": "string", "enum": ["replace_lines", "insert_before", "insert_after", "delete_lines"]}, "start_line": {"type": "number"}, "end_line": {"type": "number", "description": "Inclusive; defaults to start_line"}, "content": {"type": "string", "description": "New line(s) for replace/insert modes"}, "summary": {"type": "string"}}, "required": ["path", "mode", "start_line"]}}, {"name": "app_regex_replace", "description": "Regex find & replace inside a synced file (or latest pending patch) with capture groups ($1, $2), flags, and optional dry_run preview.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "pattern": {"type": "string"}, "replace": {"type": "string"}, "flags": {"type": "string", "description": "Default 'g'"}, "dry_run": {"type": "boolean"}, "summary": {"type": "string"}}, "required": ["path", "pattern", "replace"]}}, {"name": "app_delete_entries", "description": "Delete one or more file entries from the APK/JAR/ZIP (explicit paths list and/or regex pattern matched against session.json entries). Great for stripping ads, unused ABIs, bloat, or META-INF files.", "inputSchema": {"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}}, "pattern": {"type": "string", "description": "Optional regex to match entries in session.json"}, "dry_run": {"type": "boolean"}, "summary": {"type": "string"}}}}, {"name": "app_rename_move_entry", "description": "Rename or move one or more entries inside the APK/JAR/ZIP via queued rename patches.", "inputSchema": {"type": "object", "properties": {"moves": {"type": "array", "items": {"type": "object", "properties": {"from": {"type": "string"}, "to": {"type": "string"}}, "required": ["from", "to"]}}, "summary": {"type": "string"}}, "required": ["moves"]}}, {"name": "app_copy_duplicate_entry", "description": "Clone a synced entry (or latest pending patch) to a new path, with optional find/replace transforms applied during copy.", "inputSchema": {"type": "object", "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "find": {"type": "string"}, "replace": {"type": "string"}, "summary": {"type": "string"}}, "required": ["from", "to"]}}, {"name": "app_transform_json", "description": "Structured JSON editor for synced .json/.mcmeta files using dot-path notation (e.g. header.name, modules[0].version). Supports get, set, delete, merge, push_array.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "op": {"type": "string", "enum": ["get", "set", "delete", "merge", "push_array"]}, "json_path": {"type": "string", "description": "Dot-path, e.g. header.version"}, "value_json": {"type": "string", "description": "JSON-encoded value for set/merge/push_array (falls back to raw string if not valid JSON)"}, "summary": {"type": "string"}}, "required": ["path", "op"]}}, {"name": "app_transform_xml", "description": "Flexible XML editor for synced XML files (AndroidManifest, strings, colors, styles, layouts): add_node, remove_node, replace_tag_attr, set_element_text.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "op": {"type": "string", "enum": ["add_node", "remove_node", "replace_tag_attr", "set_element_text"]}, "parent_tag": {"type": "string", "description": "For add_node, e.g. 'application', 'manifest', 'resources'"}, "node_xml": {"type": "string", "description": "Raw XML snippet to insert for add_node"}, "tag": {"type": "string", "description": "Target tag name for remove/replace_tag_attr/set_element_text"}, "match_attr": {"type": "string", "description": "Optional attribute filter, e.g. android:name=\"foo\" or name=\"app_name\""}, "attr_name": {"type": "string"}, "attr_value": {"type": "string"}, "text": {"type": "string", "description": "New inner text for set_element_text"}, "summary": {"type": "string"}}, "required": ["path", "op"]}}, {"name": "app_transform_properties", "description": "Add, update, delete, or read key=value pairs in .properties, .env, .ini, .cfg, or gradle.properties files while preserving comments and blank lines.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "set": {"type": "object", "description": "Object of { key: value } pairs to set/update"}, "delete_keys": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}, "required": ["path"]}}, {"name": "app_patch_smali_method", "description": "Surgically patch a .smali method by signature substring: replace_body, inject_start, inject_before_return, force_return_true, force_return_false, or force_return_void.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "method_selector": {"type": "string", "description": "Method name or signature substring, e.g. 'checkKey(' or 'isPremium()Z'"}, "mode": {"type": "string", "enum": ["replace_body", "inject_start", "inject_before_return", "force_return_true", "force_return_false", "force_return_void"]}, "code": {"type": "string", "description": "Smali instructions for replace_body / inject_start / inject_before_return"}, "summary": {"type": "string"}}, "required": ["path", "method_selector", "mode"]}}, {"name": "app_hex_patch", "description": "Binary hex patcher for synced files (or provided base64). Patch bytes at exact offset OR replace all/first occurrences of a hex byte pattern (e.g. 'DE AD BE EF' -> '00 00 00 00').", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "base64_input": {"type": "string", "description": "Optional raw base64 input if file isn't cached"}, "offset": {"type": "number", "description": "Exact byte offset to overwrite"}, "write_hex": {"type": "string", "description": "Hex bytes to write at offset"}, "find_hex": {"type": "string", "description": "Hex byte pattern to search for"}, "replace_hex": {"type": "string", "description": "Replacement hex bytes (must match length of find_hex)"}, "replace_all": {"type": "boolean"}, "summary": {"type": "string"}}, "required": ["path"]}}, {"name": "app_remake_entry", "description": "Completely rebuild/remake an existing synced file with new content, automatically saving a backup to nexus_backups/<path>.bak (optional), running auto_fix, validating, and returning a line diff.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "new_content": {"type": "string"}, "backup_original": {"type": "boolean", "description": "Default true"}, "auto_fix": {"type": "boolean", "description": "Default true"}, "summary": {"type": "string"}}, "required": ["path", "new_content"]}}, {"name": "app_repackage_rename_id", "description": "Refactor/rename a package ID (e.g. com.old.app -> com.new.app, including slash paths com/old/app -> com/new/app for Smali) across all synced text files in one atomic patch batch.", "inputSchema": {"type": "object", "properties": {"old_id": {"type": "string"}, "new_id": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}, "description": "Optional subset; omit to scan all synced files"}, "dry_run": {"type": "boolean"}, "summary": {"type": "string"}}, "required": ["old_id", "new_id"]}}, {"name": "app_manage_manifest_components", "description": "High-level AndroidManifest.xml customizer (plain XML): set package, versionCode, versionName, label, debuggable, usesCleartextTraffic, add/remove permissions, meta-data, and component stubs.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string", "description": "Default AndroidManifest.xml"}, "package_name": {"type": "string"}, "version_code": {"type": "string"}, "version_name": {"type": "string"}, "app_label": {"type": "string"}, "debuggable": {"type": "boolean"}, "uses_cleartext_traffic": {"type": "boolean"}, "add_permissions": {"type": "array", "items": {"type": "string"}}, "remove_permissions": {"type": "array", "items": {"type": "string"}}, "add_meta_data": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "value": {"type": "string"}}, "required": ["name", "value"]}}, "summary": {"type": "string"}}}}, {"name": "app_strip_signatures", "description": "Detect APK signature files in session.json (META-INF/*.RSA, *.DSA, *.EC, *.SF, MANIFEST.MF) and queue delete patches so the modified APK can be cleanly re-signed.", "inputSchema": {"type": "object", "properties": {"dry_run": {"type": "boolean"}}}}, {"name": "app_manage_patches", "description": "List, filter, remove (by id or path), or compact/deduplicate pending patches in patches.json.", "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["list", "remove_by_id", "remove_by_path", "compact"]}, "id": {"type": "string"}, "path": {"type": "string"}}, "required": ["action"]}}, {"name": "app_batch_queue_ops", "description": "Execute multiple heterogeneous operations (add, replace, delete, rename, copy, edit_text, regex_replace) in a single atomic batch with validation.", "inputSchema": {"type": "object", "properties": {"summary": {"type": "string"}, "ops": {"type": "array", "items": {"type": "object", "properties": {"op": {"type": "string", "enum": ["add", "replace", "delete", "rename", "copy", "edit_text", "regex_replace"]}, "path": {"type": "string"}, "new_path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}, "find": {"type": "string"}, "replace": {"type": "string"}, "flags": {"type": "string"}, "replace_all": {"type": "boolean"}}, "required": ["op", "path"]}}}, "required": ["ops"]}}, {"name": "github_edit_file", "description": "Read, surgically edit (find/replace, regex, line range, prepend/append, or full overwrite), validate, and commit a file in a non-Studio GitHub repo in one call.", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "path": {"type": "string"}, "branch": {"type": "string"}, "find": {"type": "string"}, "replace": {"type": "string"}, "is_regex": {"type": "boolean"}, "flags": {"type": "string"}, "replace_all": {"type": "boolean"}, "prepend": {"type": "string"}, "append": {"type": "string"}, "new_content": {"type": "string", "description": "Full file overwrite/remake"}, "message": {"type": "string"}, "token": {"type": "string"}}, "required": ["repo", "path"]}}, {"name": "github_get_build_logs", "description": "Fetch GitHub Actions run jobs, step results, and error log snippet for a workflow run (defaults to the latest failed run).", "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "run_id": {"type": "number"}, "job_id": {"type": "number"}, "tail_chars": {"type": "number", "description": "Default 10000"}, "token": {"type": "string"}}, "required": ["repo"]}}, {"name": "app_find_hex_offset", "description": "Offset Finder (AOB / hex signature): find all byte offsets matching a hex byte pattern with wildcard support ('??' or '?'), e.g. '50 4B ?? 04'. Returns decimal offset, hex address (0x...), matched bytes, and surrounding context.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string", "description": "Optional raw text or base64 content"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}, "pattern": {"type": "string", "description": "Hex / AOB pattern, e.g. 'DE AD ?? EF'"}, "start_offset": {"type": "string", "description": "Decimal or 0x... hex, default 0"}, "limit": {"type": "number", "description": "Default 100"}}, "required": ["pattern"]}}, {"name": "app_find_string_offset", "description": "Find exact BYTE offsets of a string inside a synced file or binary payload across utf8, ascii, utf16le, or utf16be encodings (returns decimal + 0x... hex offsets).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"], "description": "Input file encoding"}, "query": {"type": "string", "description": "String to locate"}, "string_encoding": {"type": "string", "enum": ["utf8", "ascii", "utf16le", "utf16be"], "description": "Encoding to search for, default utf8"}, "case_sensitive": {"type": "boolean", "description": "Default true"}, "limit": {"type": "number", "description": "Default 100"}}, "required": ["query"]}}, {"name": "app_find_value_offset", "description": "Search for exact numeric values (int8, uint8, int16, uint16, int32, uint32, float32, float64) in little-endian or big-endian byte order and return all matching byte offsets.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}, "value": {"type": "number"}, "data_type": {"type": "string", "enum": ["int8", "uint8", "int16", "uint16", "int32", "uint32", "float32", "float64"]}, "endian": {"type": "string", "enum": ["le", "be"], "description": "Default le"}, "limit": {"type": "number", "description": "Default 100"}}, "required": ["value", "data_type"]}}, {"name": "app_read_at_offset", "description": "Data Inspector: read bytes at a specific byte offset (decimal or 0x...) and decode simultaneously as hex, ASCII, int8/16/32/64, uint8/16/32/64, and float32/64 (both LE & BE).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}, "offset": {"type": "string", "description": "Decimal or 0x... hex offset"}}, "required": ["offset"]}}, {"name": "app_convert_offset", "description": "Convert and compute offsets: decimal <-> hex (0x...), base-relative delta (offset - base), distance between two offsets, and alignment (4/8/16/4096 bytes).", "inputSchema": {"type": "object", "properties": {"offset": {"type": "string", "description": "Decimal or 0x... hex"}, "base": {"type": "string", "description": "Optional base address/offset"}, "other_offset": {"type": "string", "description": "Optional second offset to compute delta/distance"}, "alignment": {"type": "number", "description": "Default 16"}}, "required": ["offset"]}}, {"name": "app_diff_binary_offsets", "description": "Compare two binary/base64/text payloads byte-by-byte and list all changed offset ranges (start, end, length, old_hex, new_hex).", "inputSchema": {"type": "object", "properties": {"original_content": {"type": "string"}, "modified_content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"], "description": "Default base64"}, "max_ranges": {"type": "number", "description": "Default 100"}}, "required": ["original_content", "modified_content"]}}, {"name": "app_parse_file_headers", "description": "Detect binary file format via magic bytes (ELF, DEX, ZIP/APK/JAR, AXML, ARSC, Java Class, WASM, PNG, JPEG, PDF, GZIP) and extract key header offsets & section metadata.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}}}}, {"name": "app_find_pointer_refs", "description": "Scan a binary file/buffer for 32-bit or 64-bit little-endian/big-endian integer values referencing a target offset/address (optionally adjusted by base_address).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}, "target_offset": {"type": "string", "description": "Decimal or 0x... hex target offset"}, "base_address": {"type": "string", "description": "Optional base address added to target_offset"}, "width": {"type": "number", "enum": [32, 64], "description": "Default 32"}, "endian": {"type": "string", "enum": ["le", "be"], "description": "Default le"}, "limit": {"type": "number", "description": "Default 100"}}, "required": ["target_offset"]}}, {"name": "app_generate_aob_signature", "description": "Generate a hex AOB signature starting at a specific byte offset in a file and automatically verify how many times it matches (uniqueness check).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf8", "base64"]}, "offset": {"type": "string", "description": "Start offset (decimal or 0x...)"}, "length": {"type": "number", "description": "Signature length in bytes, default 16 (min 4, max 64)"}}, "required": ["offset"]}}, {"name": "app_inspect_native_libs", "description": "List all native shared libraries (lib/<abi>/*.so) in session.json, summarize ABIs (arm64-v8a, armeabi-v7a, x86_64, x86), and check duplicate/missing ABI coverage.", "inputSchema": {"type": "object", "properties": {"abi_filter": {"type": "string", "description": "Optional ABI filter, e.g. arm64-v8a"}}}}, {"name": "app_manage_native_libs", "description": "Manage lib/<abi>/*.so entries in the APK/ZIP patch queue: add/replace a base64 .so file (validates ELF magic & ABI mismatch), delete a single library, or strip an entire ABI directory (e.g. x86/x86_64).", "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["list", "add_so", "replace_so", "delete_so", "delete_abi"]}, "abi": {"type": "string", "description": "e.g. arm64-v8a, armeabi-v7a, x86_64, x86"}, "lib_name": {"type": "string", "description": "e.g. libnative.so or native"}, "content_base64": {"type": "string", "description": "Base64-encoded ELF .so bytes (for add_so / replace_so)"}, "allow_non_elf": {"type": "boolean"}, "summary": {"type": "string"}}, "required": ["action"]}}, {"name": "app_check_so_elf", "description": "Validate an ELF .so binary (synced or base64): verify ELF magic, 32/64-bit class, endianness, machine arch, and check whether its arch matches the target lib/<abi>/ folder.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "encoding": {"type": "string", "enum": ["base64", "utf8"], "description": "Default base64"}, "expected_abi": {"type": "string", "description": "Optional ABI to validate against, e.g. arm64-v8a"}}}}, {"name": "app_create_ndk_project", "description": "Scaffold a complete standard Android NDK CMake + JNI C++ project (.github/workflows/build.yml, CMakeLists.txt, native .cpp, NativeBridge.java) to compile real .so libraries via GitHub Actions OR queue into workspace patches.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "Project name"}, "package_name": {"type": "string", "description": "Java package name, e.g. com.nexus.nativeapp"}, "lib_name": {"type": "string", "description": "Library base name without lib/.so, e.g. native"}, "abis": {"type": "array", "items": {"type": "string"}, "description": "Default ['arm64-v8a','armeabi-v7a','x86_64']"}, "target_repo": {"type": "string", "description": "Optional non-Studio owner/repo to push directly to"}, "queue_as_patch": {"type": "boolean"}}}}, {"name": "app_generate_jni_stub", "description": "Generate matching Java native method declaration and C++ JNIEXPORT/JNICALL stub for a standard Android NDK library.", "inputSchema": {"type": "object", "properties": {"package_name": {"type": "string"}, "class_name": {"type": "string"}, "method_name": {"type": "string"}, "return_type": {"type": "string", "enum": ["void", "boolean", "int", "long", "float", "double", "String"]}, "params": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}}}, "required": ["package_name", "class_name", "method_name"]}}];
+      function catOf(name) {
+        if (["ping", "app_get_session", "app_clear_session", "app_manage_patches", "fetch_url_text"].includes(name)) return "Core";
+        if (name.startsWith("github_")) return "GitHub";
+        if (["app_find_hex_offset", "app_find_string_offset", "app_find_value_offset", "app_read_at_offset", "app_convert_offset", "app_diff_binary_offsets", "app_parse_file_headers", "app_find_pointer_refs", "app_generate_aob_signature", "app_hex_inspect", "app_hex_patch"].includes(name)) return "Offset";
+        if (["app_inspect_native_libs", "app_manage_native_libs", "app_check_so_elf", "app_create_ndk_project", "app_generate_jni_stub"].includes(name)) return "NDK/.so";
+        if (["app_search_entries", "app_read_entry", "app_inspect_manifest", "app_dump_strings", "app_file_checksum", "app_diff_entries", "app_inspect_archive_structure", "app_list_synced_files", "app_dissect_entry", "app_read_entry_lines", "app_search_in_content", "app_find_urls_and_secrets", "app_inspect_smali"].includes(name)) return "Dissect";
+        return "Edit";
+      }
+      function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+      const sel = document.getElementById("mcp-tool-select");
+      if (sel) {
+        sel.innerHTML = `<option value="tools/list">tools/list (70)</option>` + NEXUS_V52_TOOLS.map(t => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join("");
+      }
+      const cats = ["Tất cả", "Core", "Dissect", "Edit", "Offset", "NDK/.so", "GitHub"];
+      let activeCat = "Tất cả", term = "";
+      function renderChips() {
+        const box = document.getElementById("nx-tool-chips");
+        if (!box) return;
+        box.innerHTML = cats.map(c => `<button data-c="${esc(c)}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${activeCat === c ? "bg-emerald-500 text-[#031f16] border-emerald-500" : "bg-[#0b0e14] text-zinc-400 border-white/10"}">${esc(c)}</button>`).join("");
+        box.querySelectorAll("button").forEach(b => b.onclick = () => { activeCat = b.dataset.c; renderChips(); renderGrid(); });
+      }
+      function renderGrid() {
+        const grid = document.getElementById("nx-tool-grid");
+        if (!grid) return;
+        const q = term.trim().toLowerCase();
+        const items = NEXUS_V52_TOOLS.filter(t => (activeCat === "Tất cả" || catOf(t.name) === activeCat) && (!q || t.name.toLowerCase().includes(q) || (t.description || "").toLowerCase().includes(q)));
+        grid.innerHTML = items.map(t => `
+          <div data-tool="${esc(t.name)}" class="cursor-pointer bg-[#0b0e14] hover:bg-[#131822] border border-white/10 hover:border-emerald-500/40 rounded-xl p-2.5 transition">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="mono text-[11px] font-bold text-emerald-300 truncate">${esc(t.name)}</span>
+              <span class="text-[9.5px] px-1.5 py-0.5 rounded bg-white/5 text-zinc-400 shrink-0">${esc(catOf(t.name))}</span>
+            </div>
+            <div class="text-[11px] text-zinc-400 line-clamp-2">${esc(t.description || "")}</div>
+          </div>
+        `).join("") || `<div class="text-xs text-zinc-500 p-2">Không có tool nào khớp từ khóa.</div>`;
+        grid.querySelectorAll("[data-tool]").forEach(el => el.onclick = () => {
+          const name = el.dataset.tool;
+          const t = NEXUS_V52_TOOLS.find(x => x.name === name);
+          if (sel) sel.value = name;
+          const argsBox = document.getElementById("mcp-tool-args");
+          if (argsBox && t) {
+            const sample = {};
+            for (const k of (t.inputSchema?.required || [])) {
+              const tp = t.inputSchema?.properties?.[k]?.type;
+              sample[k] = tp === "number" ? 0 : tp === "boolean" ? true : tp === "array" ? [] : tp === "object" ? {} : "";
+            }
+            argsBox.value = JSON.stringify(sample, null, 2);
+          }
+          document.querySelector('[data-nav="mcp"]')?.click();
+          document.querySelector('[data-subtab="activity"]')?.click();
+        });
+      }
+      const searchEl = document.getElementById("nx-tool-search");
+      if (searchEl) searchEl.oninput = e => { term = e.target.value; renderGrid(); };
+
+      function parseHexBuf(s) {
+        const clean = String(s || "").replace(/0x/gi, "").replace(/[^0-9a-fA-F]/g, "");
+        const out = [];
+        for (let i = 0; i + 1 < clean.length; i += 2) out.push(parseInt(clean.slice(i, i + 2), 16));
+        return new Uint8Array(out);
+      }
+      function toHex8(n) { return "0x" + Math.max(0, n).toString(16).toUpperCase().padStart(8, "0"); }
+      function runOff() {
+        const bytes = parseHexBuf(document.getElementById("nx-hex-buf")?.value);
+        const rawPat = (document.getElementById("nx-aob-pat")?.value || "").trim().split(/[\s,]+/).filter(Boolean);
+        const toks = rawPat.map(x => (x === "?" || x === "??") ? null : parseInt(x.replace(/^0x/i, ""), 16));
+        const aob = [];
+        for (let i = 0; i <= bytes.length - toks.length && toks.length; i++) {
+          let ok = true;
+          for (let j = 0; j < toks.length; j++) if (toks[j] !== null && bytes[i + j] !== toks[j]) { ok = false; break; }
+          if (ok) aob.push({ offset: i, hex: toHex8(i) });
+        }
+        const sq = new TextEncoder().encode(document.getElementById("nx-str-q")?.value || "");
+        const strHits = [];
+        if (sq.length) for (let i = 0; i <= bytes.length - sq.length; i++) {
+          let ok = true;
+          for (let j = 0; j < sq.length; j++) if (bytes[i + j] !== sq[j]) { ok = false; break; }
+          if (ok) strHits.push({ offset: i, hex: toHex8(i) });
+        }
+        document.getElementById("nx-off-out").textContent = JSON.stringify({ bytes: bytes.length, aob_matches: aob, string_byte_offsets: strHits }, null, 2);
+      }
+      function runHdr() {
+        const b = parseHexBuf(document.getElementById("nx-hex-buf")?.value);
+        let format = "unknown", machine = null, elf_class = null;
+        if (b.length >= 4 && b[0] === 0x7F && b[1] === 0x45 && b[2] === 0x4C && b[3] === 0x46) {
+          format = "ELF";
+          elf_class = b[4] === 2 ? "ELF64" : "ELF32";
+          if (b.length >= 20) {
+            const m = new DataView(b.buffer).getUint16(18, b[5] === 1);
+            machine = ({ 3: "x86", 40: "ARM", 62: "x86_64", 183: "ARM64/AArch64" })[m] || "0x" + m.toString(16);
+          }
+        } else if (b.length >= 4 && b[0] === 0x64 && b[1] === 0x65 && b[2] === 0x78 && b[3] === 0x0A) format = "DEX";
+        else if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4B && b[2] === 0x03 && b[3] === 0x04) format = "ZIP/APK/JAR";
+        document.getElementById("nx-off-out").textContent = JSON.stringify({ format, elf_class, machine, bytes: b.length }, null, 2);
+      }
+      function runJni() {
+        const pkg = (document.getElementById("nx-jni-pkg")?.value || "com.nexus.nativeapp").trim().toLowerCase().replace(/[^a-z0-9.]/g, "");
+        const cls = (document.getElementById("nx-jni-cls")?.value || "NativeBridge").trim().replace(/[^a-zA-Z0-9_]/g, "");
+        const fn = (document.getElementById("nx-jni-fn")?.value || "getVersion").trim().replace(/[^a-zA-Z0-9_]/g, "");
+        const ret = document.getElementById("nx-jni-ret")?.value || "String";
+        const mp = { void: "void", boolean: "jboolean", int: "jint", long: "jlong", float: "jfloat", double: "jdouble", String: "jstring" };
+        const body = ret === "void" ? "    // custom implementation" : ret === "String" ? '    return env->NewStringUTF("ok");' : "    return 0;";
+        document.getElementById("nx-jni-out").textContent = `// Java\npublic static native ${ret} ${fn}();\n\n// C++\nextern "C" JNIEXPORT ${mp[ret]} JNICALL\nJava_${pkg.replace(/\./g, "_")}_${cls}_${fn}(JNIEnv* env, jclass) {\n${body}\n}`;
+      }
+      document.getElementById("nx-btn-find-off")?.addEventListener("click", runOff);
+      document.getElementById("nx-btn-parse-hdr")?.addEventListener("click", runHdr);
+      document.getElementById("nx-btn-gen-jni")?.addEventListener("click", runJni);
+      document.getElementById("nx-btn-copy-jni")?.addEventListener("click", () => {
+        const t = document.getElementById("nx-jni-out")?.textContent || "";
+        if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {});
+        if (typeof toast === "function") toast("Đã copy JNI Stub!");
+      });
+      renderChips();
+      renderGrid();
+      runOff();
+      runJni();
+    })();
   </script>
 </body>
 </html>

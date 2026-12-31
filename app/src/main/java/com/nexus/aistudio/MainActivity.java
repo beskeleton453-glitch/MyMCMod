@@ -353,13 +353,17 @@ public class MainActivity extends Activity {
             try {
                 JSONArray arr = new JSONArray(patchesJson);
                 Map<String, JSONObject> replaceOrAdd = new HashMap<>();
+                Map<String, String> toRename = new HashMap<>();
                 Set<String> toDelete = new HashSet<>();
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.getJSONObject(i);
                     String path = o.optString("path", "").replaceAll("^/+", "");
                     String action = o.optString("action", "replace");
                     if (path.isEmpty()) continue;
-                    if ("delete".equalsIgnoreCase(action)) {
+                    if ("rename".equalsIgnoreCase(action)) {
+                        String newPath = o.optString("new_path", "").replaceAll("^/+", "");
+                        if (!newPath.isEmpty()) toRename.put(path, newPath);
+                    } else if ("delete".equalsIgnoreCase(action)) {
                         toDelete.add(path);
                         replaceOrAdd.remove(path);
                     } else {
@@ -399,7 +403,8 @@ public class MainActivity extends Activity {
                             replaced++;
                             continue;
                         }
-                        ZipEntry copy = new ZipEntry(name);
+                        String targetName = toRename.containsKey(name) ? toRename.get(name) : name;
+                        ZipEntry copy = new ZipEntry(targetName);
                         zos.putNextEntry(copy);
                         if (!e.isDirectory()) {
                             try (InputStream is = zf.getInputStream(e)) {
@@ -665,6 +670,125 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean deletePath(String path) {
             return deleteRecursive(new File(path));
+        }
+
+
+        @JavascriptInterface
+        public String findHexOffsetInFile(String filePath, String patternHex, int limit) {
+            JSONObject res = new JSONObject();
+            try {
+                String[] rawTokens = patternHex.trim().split("[\\s,]+");
+                if (rawTokens.length == 0 || (rawTokens.length == 1 && rawTokens[0].isEmpty())) {
+                    res.put("ok", false);
+                    res.put("error", "Pattern rỗng");
+                    return res.toString();
+                }
+                int[] pat = new int[rawTokens.length];
+                for (int i = 0; i < rawTokens.length; i++) {
+                    String t = rawTokens[i].replaceFirst("^0[xX]", "");
+                    if (t.equals("?") || t.equals("??") || t.equals("*")) pat[i] = -1;
+                    else pat[i] = Integer.parseInt(t, 16) & 0xFF;
+                }
+                int maxHits = Math.max(1, Math.min(limit <= 0 ? 100 : limit, 500));
+                File f = new File(filePath);
+                long maxRead = Math.min(f.length(), 32L * 1024L * 1024L);
+                byte[] data = new byte[(int) maxRead];
+                try (FileInputStream fis = new FileInputStream(f)) {
+                    int off = 0, r;
+                    while (off < data.length && (r = fis.read(data, off, data.length - off)) > 0) off += r;
+                }
+                JSONArray matches = new JSONArray();
+                for (int i = 0; i <= data.length - pat.length && matches.length() < maxHits; i++) {
+                    boolean ok = true;
+                    for (int j = 0; j < pat.length; j++) {
+                        if (pat[j] != -1 && (data[i + j] & 0xFF) != pat[j]) { ok = false; break; }
+                    }
+                    if (ok) {
+                        JSONObject m = new JSONObject();
+                        m.put("offset", i);
+                        m.put("hex", String.format("0x%08X", i));
+                        matches.put(m);
+                    }
+                }
+                res.put("ok", true);
+                res.put("file_size", f.length());
+                res.put("scanned_bytes", data.length);
+                res.put("match_count", matches.length());
+                res.put("matches", matches);
+            } catch (Exception e) {
+                try { res.put("ok", false); res.put("error", e.getMessage()); } catch (Exception ignored) {}
+            }
+            return res.toString();
+        }
+
+        @JavascriptInterface
+        public String inspectFileHeader(String filePath) {
+            JSONObject res = new JSONObject();
+            try {
+                File f = new File(filePath);
+                byte[] h = new byte[Math.min(128, (int) Math.max(0, f.length()))];
+                try (FileInputStream fis = new FileInputStream(f)) {
+                    int off = 0, r;
+                    while (off < h.length && (r = fis.read(h, off, h.length - off)) > 0) off += r;
+                }
+                String fmt = "unknown";
+                if (h.length >= 4 && h[0] == 0x7F && h[1] == 0x45 && h[2] == 0x4C && h[3] == 0x46) {
+                    fmt = "ELF";
+                    res.put("elf_class", h.length > 4 && h[4] == 2 ? "ELF64" : "ELF32");
+                    res.put("endianness", h.length > 5 && h[5] == 1 ? "little-endian" : "big-endian");
+                    if (h.length >= 20) {
+                        boolean le = h[5] == 1;
+                        int mach = le ? ((h[18] & 0xFF) | ((h[19] & 0xFF) << 8)) : (((h[18] & 0xFF) << 8) | (h[19] & 0xFF));
+                        String arch = mach == 183 ? "ARM64/AArch64" : mach == 40 ? "ARM" : mach == 62 ? "x86_64" : mach == 3 ? "x86" : ("0x" + Integer.toHexString(mach));
+                        res.put("machine", arch);
+                    }
+                } else if (h.length >= 4 && h[0] == 0x64 && h[1] == 0x65 && h[2] == 0x78 && h[3] == 0x0A) {
+                    fmt = "DEX";
+                } else if (h.length >= 4 && h[0] == 0x50 && h[1] == 0x4B && h[2] == 0x03 && h[3] == 0x04) {
+                    fmt = "ZIP/APK/JAR";
+                } else if (h.length >= 4 && h[0] == 0x03 && h[1] == 0x00 && h[2] == 0x08 && h[3] == 0x00) {
+                    fmt = "Android Binary XML (AXML)";
+                } else if (h.length >= 4 && h[0] == 0x02 && h[1] == 0x00 && h[2] == 0x0C && h[3] == 0x00) {
+                    fmt = "Android Resource Table (ARSC)";
+                }
+                res.put("ok", true);
+                res.put("format", fmt);
+                res.put("size_bytes", f.length());
+            } catch (Exception e) {
+                try { res.put("ok", false); res.put("error", e.getMessage()); } catch (Exception ignored) {}
+            }
+            return res.toString();
+        }
+
+        @JavascriptInterface
+        public String listNativeLibs(String zipPath) {
+            JSONObject res = new JSONObject();
+            try (ZipFile zf = new ZipFile(zipPath)) {
+                JSONObject byAbi = new JSONObject();
+                int total = 0;
+                Enumeration<? extends ZipEntry> entries = zf.entries();
+                while (entries.hasMoreElements()) {
+                    ZipEntry e = entries.nextElement();
+                    if (e.isDirectory()) continue;
+                    String name = e.getName();
+                    if (name.startsWith("lib/") && name.endsWith(".so")) {
+                        String[] parts = name.split("/");
+                        if (parts.length == 3) {
+                            String abi = parts[1];
+                            JSONArray arr = byAbi.has(abi) ? byAbi.getJSONArray(abi) : new JSONArray();
+                            arr.put(parts[2]);
+                            byAbi.put(abi, arr);
+                            total++;
+                        }
+                    }
+                }
+                res.put("ok", true);
+                res.put("total_so", total);
+                res.put("by_abi", byAbi);
+            } catch (Exception e) {
+                try { res.put("ok", false); res.put("error", e.getMessage()); } catch (Exception ignored) {}
+            }
+            return res.toString();
         }
 
         private boolean deleteRecursive(File f) {
