@@ -28,13 +28,17 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FilterOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -163,6 +167,26 @@ public class MainActivity extends Activity {
             webView.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    private static class CountingOutputStream extends FilterOutputStream {
+        long count = 0L;
+
+        CountingOutputStream(OutputStream out) {
+            super(out);
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            out.write(b);
+            count++;
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) throws IOException {
+            out.write(b, off, len);
+            count += len;
         }
     }
 
@@ -344,7 +368,40 @@ public class MainActivity extends Activity {
             }
         }
 
+        private boolean isBinaryAndroidXmlOrArsc(byte[] data) {
+            if (data == null || data.length < 4) return false;
+            boolean isAxml = (data[0] == 0x03 && data[1] == 0x00 && data[2] == 0x08 && data[3] == 0x00);
+            boolean isArsc = (data[0] == 0x02 && data[1] == 0x00 && data[2] == 0x0C && data[3] == 0x00);
+            return isAxml || isArsc;
+        }
 
+        private byte[] readAllBytes(InputStream is, byte[] buf) throws Exception {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            int r;
+            while ((r = is.read(buf)) != -1) {
+                bos.write(buf, 0, r);
+            }
+            return bos.toByteArray();
+        }
+
+        private long computeCrc32(byte[] data) {
+            CRC32 crc = new CRC32();
+            crc.update(data);
+            return crc.getValue();
+        }
+
+        private byte[] padExtraForAlignment(byte[] existingExtra, long currentOffset, int nameByteLen, int alignment) {
+            if (alignment <= 1) return existingExtra;
+            int existingLen = existingExtra != null ? existingExtra.length : 0;
+            long dataOffset = currentOffset + 30L + nameByteLen + existingLen;
+            int pad = (int) ((alignment - (dataOffset % alignment)) % alignment);
+            if (pad == 0) return existingExtra;
+            byte[] padded = new byte[existingLen + pad];
+            if (existingLen > 0) {
+                System.arraycopy(existingExtra, 0, padded, 0, existingLen);
+            }
+            return padded;
+        }
 
         private String applySurgicalOp(String text, JSONObject pObj) throws Exception {
             String action = pObj.optString("action", "replace").toLowerCase();
@@ -445,7 +502,9 @@ public class MainActivity extends Activity {
                 Set<String> written = new HashSet<>();
                 byte[] buf = new byte[32768];
                 try (ZipFile zf = new ZipFile(srcZipPath);
-                     ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(tmpFile))) {
+                     FileOutputStream fos = new FileOutputStream(tmpFile);
+                     CountingOutputStream cos = new CountingOutputStream(fos);
+                     ZipOutputStream zos = new ZipOutputStream(cos)) {
                     Enumeration<? extends ZipEntry> entries = zf.entries();
                     while (entries.hasMoreElements()) {
                         ZipEntry e = entries.nextElement();
@@ -456,7 +515,6 @@ public class MainActivity extends Activity {
                         }
                         byte[] baseData = null;
                         boolean wasReplaced = false;
-                        boolean wasSurgical = false;
                         if (replaceOrAdd.containsKey(name)) {
                             JSONObject pObj = replaceOrAdd.get(name);
                             String enc = pObj.optString("encoding", "utf8");
@@ -465,15 +523,17 @@ public class MainActivity extends Activity {
                                     ? Base64.decode(content, Base64.DEFAULT)
                                     : content.getBytes(StandardCharsets.UTF_8);
                             boolean allowShrink = pObj.optBoolean("allow_shrink", false);
-                            ByteArrayOutputStream origBos = new ByteArrayOutputStream();
+                            byte[] origData = new byte[0];
                             if (!e.isDirectory()) {
                                 try (InputStream is = zf.getInputStream(e)) {
-                                    int r;
-                                    while ((r = is.read(buf)) != -1) origBos.write(buf, 0, r);
+                                    origData = readAllBytes(is, buf);
                                 }
                             }
-                            byte[] origData = origBos.toByteArray();
-                            if (origData.length > 4096 && newData.length < (long)(origData.length * 0.7) && !allowShrink) {
+                            if (isBinaryAndroidXmlOrArsc(origData) && !isBinaryAndroidXmlOrArsc(newData)) {
+                                warnings.put("CHẶN LỖI CÚ PHÁP: " + name + " là file nhị phân (AXML/ARSC), không thể ghi đè bằng văn bản thuần.");
+                                baseData = origData;
+                                skipped++;
+                            } else if (origData.length > 4096 && newData.length < (long)(origData.length * 0.7) && !allowShrink) {
                                 warnings.put("CHẶN GIẢM DUNG LƯỢNG: " + name + " (" + origData.length + "B -> " + newData.length + "B). Giữ nguyên file gốc.");
                                 baseData = origData;
                                 skipped++;
@@ -485,38 +545,81 @@ public class MainActivity extends Activity {
                         }
                         if (surgicalOps.containsKey(name)) {
                             if (baseData == null && !e.isDirectory()) {
-                                ByteArrayOutputStream origBos = new ByteArrayOutputStream();
                                 try (InputStream is = zf.getInputStream(e)) {
-                                    int r;
-                                    while ((r = is.read(buf)) != -1) origBos.write(buf, 0, r);
-                                }
-                                baseData = origBos.toByteArray();
-                            }
-                            String text = baseData != null ? new String(baseData, StandardCharsets.UTF_8) : "";
-                            for (JSONObject op : surgicalOps.get(name)) {
-                                try {
-                                    text = applySurgicalOp(text, op);
-                                    surgical++;
-                                    wasSurgical = true;
-                                } catch (Exception opErr) {
-                                    warnings.put("Lỗi vá phẫu thuật " + name + ": " + opErr.getMessage());
+                                    baseData = readAllBytes(is, buf);
                                 }
                             }
-                            baseData = text.getBytes(StandardCharsets.UTF_8);
+                            if (isBinaryAndroidXmlOrArsc(baseData)) {
+                                warnings.put("CHẶN LỖI CÚ PHÁP: " + name + " là file nhị phân (AXML/ARSC), bỏ qua vá văn bản.");
+                                skipped++;
+                            } else {
+                                String text = baseData != null ? new String(baseData, StandardCharsets.UTF_8) : "";
+                                for (JSONObject op : surgicalOps.get(name)) {
+                                    try {
+                                        text = applySurgicalOp(text, op);
+                                        surgical++;
+                                    } catch (Exception opErr) {
+                                        warnings.put("Lỗi vá phẫu thuật " + name + ": " + opErr.getMessage());
+                                    }
+                                }
+                                baseData = text.getBytes(StandardCharsets.UTF_8);
+                            }
                             written.add(name);
                         }
+
                         String targetName = toRename.containsKey(name) ? toRename.get(name) : name;
-                        zos.putNextEntry(new ZipEntry(targetName));
-                        if (baseData != null) {
-                            zos.write(baseData);
-                            if (wasReplaced) replaced++;
-                        } else if (!e.isDirectory()) {
-                            try (InputStream is = zf.getInputStream(e)) {
-                                int r;
-                                while ((r = is.read(buf)) != -1) zos.write(buf, 0, r);
-                            }
+                        boolean isDir = e.isDirectory();
+                        int targetMethod = e.getMethod();
+                        boolean forceStored = !isDir && ("resources.arsc".equals(targetName) || (targetName.startsWith("lib/") && targetName.endsWith(".so") && targetMethod == ZipEntry.STORED));
+                        if (forceStored) {
+                            targetMethod = ZipEntry.STORED;
                         }
-                        zos.closeEntry();
+
+                        if (isDir) {
+                            ZipEntry dirEntry = new ZipEntry(targetName);
+                            if (e.getTime() > 0) dirEntry.setTime(e.getTime());
+                            zos.putNextEntry(dirEntry);
+                            zos.closeEntry();
+                        } else if (targetMethod == ZipEntry.STORED) {
+                            byte[] storedData = baseData;
+                            if (storedData == null) {
+                                try (InputStream is = zf.getInputStream(e)) {
+                                    storedData = readAllBytes(is, buf);
+                                }
+                            }
+                            ZipEntry newEntry = new ZipEntry(targetName);
+                            newEntry.setMethod(ZipEntry.STORED);
+                            newEntry.setSize(storedData.length);
+                            newEntry.setCompressedSize(storedData.length);
+                            newEntry.setCrc(computeCrc32(storedData));
+                            if (e.getTime() > 0) newEntry.setTime(e.getTime());
+                            int align = (targetName.startsWith("lib/") && targetName.endsWith(".so")) ? 4096 : 4;
+                            zos.flush();
+                            int nameLen = targetName.getBytes(StandardCharsets.UTF_8).length;
+                            byte[] alignedExtra = padExtraForAlignment(e.getExtra(), cos.count, nameLen, align);
+                            if (alignedExtra != null && alignedExtra.length > 0) {
+                                newEntry.setExtra(alignedExtra);
+                            }
+                            zos.putNextEntry(newEntry);
+                            zos.write(storedData);
+                            zos.closeEntry();
+                            if (wasReplaced) replaced++;
+                        } else {
+                            ZipEntry newEntry = new ZipEntry(targetName);
+                            newEntry.setMethod(ZipEntry.DEFLATED);
+                            if (e.getTime() > 0) newEntry.setTime(e.getTime());
+                            zos.putNextEntry(newEntry);
+                            if (baseData != null) {
+                                zos.write(baseData);
+                                if (wasReplaced) replaced++;
+                            } else {
+                                try (InputStream is = zf.getInputStream(e)) {
+                                    int r;
+                                    while ((r = is.read(buf)) != -1) zos.write(buf, 0, r);
+                                }
+                            }
+                            zos.closeEntry();
+                        }
                     }
                     for (Map.Entry<String, JSONObject> entry : replaceOrAdd.entrySet()) {
                         if (written.contains(entry.getKey())) continue;
@@ -526,10 +629,17 @@ public class MainActivity extends Activity {
                         byte[] data = "base64".equalsIgnoreCase(enc)
                                 ? Base64.decode(content, Base64.DEFAULT)
                                 : content.getBytes(StandardCharsets.UTF_8);
-                        zos.putNextEntry(new ZipEntry(entry.getKey()));
+                        ZipEntry newEntry = new ZipEntry(entry.getKey());
+                        newEntry.setMethod(ZipEntry.DEFLATED);
+                        zos.putNextEntry(newEntry);
                         zos.write(data);
                         zos.closeEntry();
                         added++;
+                    }
+                }
+                try (ZipFile verifyZf = new ZipFile(tmpFile)) {
+                    if (verifyZf.size() == 0) {
+                        throw new Exception("File sau khi vá bị rỗng");
                     }
                 }
                 if (!copyRecursive(tmpFile, outFile)) {
