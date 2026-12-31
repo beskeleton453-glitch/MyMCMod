@@ -10,8 +10,8 @@ android {
         applicationId "com.nexus.aistudio"
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName "11.0"
+        versionCode 14
+        versionName "11.2"
     }
 
     signingConfigs {

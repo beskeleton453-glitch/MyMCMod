@@ -346,13 +346,72 @@ public class MainActivity extends Activity {
 
 
 
+        private String applySurgicalOp(String text, JSONObject pObj) throws Exception {
+            String action = pObj.optString("action", "replace").toLowerCase();
+            String find = pObj.has("find") && !pObj.isNull("find") ? pObj.optString("find", "") : "";
+            String content = pObj.optString("content", "");
+            boolean replaceAll = pObj.optBoolean("replace_all", false);
+            if ("prepend".equals(action)) return content + text;
+            if ("append".equals(action)) return text + content;
+            if ("replace_text".equals(action)) {
+                if (find.isEmpty()) throw new Exception("Thiếu chuỗi 'find' cho replace_text");
+                return replaceAll ? text.replace(find, content) : text.replaceFirst(java.util.regex.Pattern.quote(find), java.util.regex.Matcher.quoteReplacement(content));
+            }
+            if ("regex_replace".equals(action)) {
+                if (find.isEmpty()) throw new Exception("Thiếu 'find' cho regex_replace");
+                int flags = 0;
+                String fStr = pObj.optString("flags", "g");
+                if (fStr.contains("i")) flags |= java.util.regex.Pattern.CASE_INSENSITIVE;
+                if (fStr.contains("m")) flags |= java.util.regex.Pattern.MULTILINE;
+                if (fStr.contains("s")) flags |= java.util.regex.Pattern.DOTALL;
+                java.util.regex.Pattern pat = java.util.regex.Pattern.compile(find, flags);
+                java.util.regex.Matcher m = pat.matcher(text);
+                return fStr.contains("g") || replaceAll ? m.replaceAll(content) : m.replaceFirst(content);
+            }
+            if ("insert_before".equals(action)) {
+                if (find.isEmpty()) throw new Exception("Thiếu chuỗi mốc 'find' cho insert_before");
+                int idx = text.indexOf(find);
+                if (idx < 0) throw new Exception("Không tìm thấy mốc insert_before: " + find.substring(0, Math.min(40, find.length())));
+                return text.substring(0, idx) + content + text.substring(idx);
+            }
+            if ("insert_after".equals(action)) {
+                if (find.isEmpty()) throw new Exception("Thiếu chuỗi mốc 'find' cho insert_after");
+                int idx = text.indexOf(find);
+                if (idx < 0) throw new Exception("Không tìm thấy mốc insert_after: " + find.substring(0, Math.min(40, find.length())));
+                int end = idx + find.length();
+                return text.substring(0, end) + content + text.substring(end);
+            }
+            if ("edit_lines".equals(action)) {
+                String[] linesArr = text.split("\n", -1);
+                java.util.List<String> list = new java.util.ArrayList<>(java.util.Arrays.asList(linesArr));
+                int startLine = Math.max(1, pObj.optInt("start_line", 1));
+                int endLine = Math.max(startLine, pObj.optInt("end_line", startLine));
+                int s0 = Math.min(startLine - 1, list.size());
+                int e0 = Math.min(endLine, list.size());
+                for (int k = e0 - 1; k >= s0; k--) list.remove(k);
+                String[] ins = content.isEmpty() ? new String[0] : content.split("\n", -1);
+                for (int k = 0; k < ins.length; k++) list.add(s0 + k, ins[k]);
+                return String.join("\n", list);
+            }
+            return text;
+        }
+
+        private boolean isSurgicalAction(String action) {
+            if (action == null) return false;
+            String a = action.toLowerCase();
+            return a.equals("replace_text") || a.equals("regex_replace") || a.equals("insert_before")
+                    || a.equals("insert_after") || a.equals("prepend") || a.equals("append") || a.equals("edit_lines");
+        }
+
         @JavascriptInterface
         public String patchZip(String srcZipPath, String outFileName, String patchesJson) {
             JSONObject res = new JSONObject();
-            int replaced = 0, added = 0, deleted = 0;
+            int replaced = 0, surgical = 0, added = 0, deleted = 0, skipped = 0;
+            JSONArray warnings = new JSONArray();
             try {
                 JSONArray arr = new JSONArray(patchesJson);
                 Map<String, JSONObject> replaceOrAdd = new HashMap<>();
+                Map<String, java.util.List<JSONObject>> surgicalOps = new HashMap<>();
                 Map<String, String> toRename = new HashMap<>();
                 Set<String> toDelete = new HashSet<>();
                 for (int i = 0; i < arr.length(); i++) {
@@ -366,6 +425,12 @@ public class MainActivity extends Activity {
                     } else if ("delete".equalsIgnoreCase(action)) {
                         toDelete.add(path);
                         replaceOrAdd.remove(path);
+                        surgicalOps.remove(path);
+                    } else if (isSurgicalAction(action)) {
+                        toDelete.remove(path);
+                        java.util.List<JSONObject> ops = surgicalOps.containsKey(path) ? surgicalOps.get(path) : new java.util.ArrayList<>();
+                        ops.add(o);
+                        surgicalOps.put(path, ops);
                     } else {
                         toDelete.remove(path);
                         replaceOrAdd.put(path, o);
@@ -389,29 +454,66 @@ public class MainActivity extends Activity {
                             deleted++;
                             continue;
                         }
+                        byte[] baseData = null;
+                        boolean wasReplaced = false;
+                        boolean wasSurgical = false;
                         if (replaceOrAdd.containsKey(name)) {
                             JSONObject pObj = replaceOrAdd.get(name);
                             String enc = pObj.optString("encoding", "utf8");
                             String content = pObj.optString("content", "");
-                            byte[] data = "base64".equalsIgnoreCase(enc)
+                            byte[] newData = "base64".equalsIgnoreCase(enc)
                                     ? Base64.decode(content, Base64.DEFAULT)
                                     : content.getBytes(StandardCharsets.UTF_8);
-                            zos.putNextEntry(new ZipEntry(name));
-                            zos.write(data);
-                            zos.closeEntry();
+                            boolean allowShrink = pObj.optBoolean("allow_shrink", false);
+                            ByteArrayOutputStream origBos = new ByteArrayOutputStream();
+                            if (!e.isDirectory()) {
+                                try (InputStream is = zf.getInputStream(e)) {
+                                    int r;
+                                    while ((r = is.read(buf)) != -1) origBos.write(buf, 0, r);
+                                }
+                            }
+                            byte[] origData = origBos.toByteArray();
+                            if (origData.length > 4096 && newData.length < (long)(origData.length * 0.7) && !allowShrink) {
+                                warnings.put("CHẶN GIẢM DUNG LƯỢNG: " + name + " (" + origData.length + "B -> " + newData.length + "B). Giữ nguyên file gốc.");
+                                baseData = origData;
+                                skipped++;
+                            } else {
+                                baseData = newData;
+                                wasReplaced = true;
+                            }
                             written.add(name);
-                            replaced++;
-                            continue;
+                        }
+                        if (surgicalOps.containsKey(name)) {
+                            if (baseData == null && !e.isDirectory()) {
+                                ByteArrayOutputStream origBos = new ByteArrayOutputStream();
+                                try (InputStream is = zf.getInputStream(e)) {
+                                    int r;
+                                    while ((r = is.read(buf)) != -1) origBos.write(buf, 0, r);
+                                }
+                                baseData = origBos.toByteArray();
+                            }
+                            String text = baseData != null ? new String(baseData, StandardCharsets.UTF_8) : "";
+                            for (JSONObject op : surgicalOps.get(name)) {
+                                try {
+                                    text = applySurgicalOp(text, op);
+                                    surgical++;
+                                    wasSurgical = true;
+                                } catch (Exception opErr) {
+                                    warnings.put("Lỗi vá phẫu thuật " + name + ": " + opErr.getMessage());
+                                }
+                            }
+                            baseData = text.getBytes(StandardCharsets.UTF_8);
+                            written.add(name);
                         }
                         String targetName = toRename.containsKey(name) ? toRename.get(name) : name;
-                        ZipEntry copy = new ZipEntry(targetName);
-                        zos.putNextEntry(copy);
-                        if (!e.isDirectory()) {
+                        zos.putNextEntry(new ZipEntry(targetName));
+                        if (baseData != null) {
+                            zos.write(baseData);
+                            if (wasReplaced) replaced++;
+                        } else if (!e.isDirectory()) {
                             try (InputStream is = zf.getInputStream(e)) {
                                 int r;
-                                while ((r = is.read(buf)) != -1) {
-                                    zos.write(buf, 0, r);
-                                }
+                                while ((r = is.read(buf)) != -1) zos.write(buf, 0, r);
                             }
                         }
                         zos.closeEntry();
@@ -437,8 +539,11 @@ public class MainActivity extends Activity {
                 res.put("ok", true);
                 res.put("path", outFile.getAbsolutePath());
                 res.put("replaced", replaced);
+                res.put("surgical", surgical);
                 res.put("added", added);
                 res.put("deleted", deleted);
+                res.put("skipped", skipped);
+                res.put("warnings", warnings);
             } catch (Exception e) {
                 try {
                     res.put("ok", false);

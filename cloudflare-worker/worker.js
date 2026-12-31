@@ -1,15 +1,28 @@
 /**
  * Nexus AI Studio — AI File & APK Editor MCP Server v5.2 (Cloudflare Worker)
- * 70 real tools (incl. Offset Finder, Binary Inspector, Android NDK/.so Project & ABI Manager) for inspecting, dissecting, searching content, reading lines,
+ * 71 real tools (incl. Surgical In-Place Patch & Anti-Shrink/Syntax Guards) (incl. Offset Finder, Binary Inspector, Android NDK/.so Project & ABI Manager) for inspecting, dissecting, searching content, reading lines,
  * surgical editing, adding/deleting/renaming/copying, JSON/XML/Properties/Smali/Hex patching,
  * full remake & repackaging, patch queue management, and GitHub Actions build/log automation.
  *
  * Uses existing GITHUB_TOKEN + auto-created private repo `nexus-workspace` (zero extra KV setup).
  */
-const VERSION = "5.2.0";
+const VERSION = "5.4.0";
 const DEFAULT_CONNECT_CODE = "nx_5VvfGm1bwCpNIfkJtdbtd8ZiK11sIwfAntxSKvMj";
 const DEFAULT_WORKSPACE_REPO_NAME = "nexus-workspace";
 const DEFAULT_STUDIO_REPO_KEYWORD = "mymcmod";
+
+// Isolate-level RAM cache to eliminate redundant GitHub /user & /repos round-trips on every poll
+const __wsCache = new Map();
+const __sessionHashCache = new Map();
+function computeFastHash(str) {
+  let h = 2166136261 >>> 0;
+  const s = String(str || "");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(16);
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -142,13 +155,16 @@ async function getGhUser(env, tok) {
 }
 
 async function ensureWorkspaceRepo(env, tok) {
-  const h = ghHeaders(env, tok);
   const wsName = env.WORKSPACE_REPO || DEFAULT_WORKSPACE_REPO_NAME;
   if (wsName.includes("/")) return wsName;
+  const cacheKey = `${(tok || env.GITHUB_TOKEN || "").slice(-8)}:${wsName}`;
+  const cached = __wsCache.get(cacheKey);
+  if (cached) return cached;
+  const h = ghHeaders(env, tok);
   const user = await getGhUser(env, tok);
   const full = `${user.login}/${wsName}`;
   const check = await fetch(`https://api.github.com/repos/${full}`, { headers: h });
-  if (check.ok) return full;
+  if (check.ok) { __wsCache.set(cacheKey, full); return full; }
   const create = await fetch("https://api.github.com/user/repos", {
     method: "POST",
     headers: h,
@@ -247,6 +263,12 @@ async function appendPatches(env, patches, summary) {
     new_path: pt.new_path ? safeEntryKey(pt.new_path) : undefined,
     encoding: pt.encoding || "utf8",
     content: pt.content ?? "",
+    find: pt.find !== undefined ? String(pt.find) : undefined,
+    replace_all: pt.replace_all !== undefined ? Boolean(pt.replace_all) : undefined,
+    flags: pt.flags || undefined,
+    start_line: pt.start_line !== undefined ? Number(pt.start_line) : undefined,
+    end_line: pt.end_line !== undefined ? Number(pt.end_line) : undefined,
+    allow_shrink: pt.allow_shrink === true ? true : undefined,
     summary: summary || pt.summary || "",
     createdAt: new Date().toISOString(),
   }));
@@ -1267,7 +1289,13 @@ const TOOLS = [
             type: "object",
             properties: {
               path: { type: "string" },
-              action: { type: "string", enum: ["replace", "add", "delete", "rename"] },
+              action: { type: "string", enum: ["replace", "add", "delete", "rename", "replace_text", "regex_replace", "insert_before", "insert_after", "prepend", "append", "edit_lines"] },
+              find: { type: "string", description: "Anchor text or regex for surgical actions" },
+              replace_all: { type: "boolean" },
+              flags: { type: "string" },
+              start_line: { type: "number" },
+              end_line: { type: "number" },
+              allow_shrink: { type: "boolean", description: "Must be true to overwrite an existing file with >25% smaller content" },
               new_path: { type: "string", description: "Required when action=rename" },
               content: { type: "string" },
               encoding: { type: "string", enum: ["utf8", "base64"] },
@@ -1548,6 +1576,8 @@ const TOOLS = [
         action: { type: "string", enum: ["add", "replace"], description: "Auto-detected if omitted" },
         encoding: { type: "string", enum: ["utf8", "base64"], description: "Default utf8" },
         auto_fix: { type: "boolean" },
+        allow_shrink: { type: "boolean", description: "Required true if intentionally shrinking an existing >4KB file by >25%" },
+        allow_syntax_errors: { type: "boolean" },
         summary: { type: "string" },
       },
       required: ["path", "content"],
@@ -2038,6 +2068,25 @@ const TOOLS = [
     },
   },
   {
+    name: "app_queue_surgical_patch",
+    description: "PREFERRED tool for editing large files (1MB-50MB+) or adding menus/code WITHOUT downloading, truncating, or overwriting the whole file. Queues an exact in-place surgical operation executed on the REAL full file inside the APK on Android (replace_text, regex_replace, insert_before, insert_after, prepend, append, edit_lines).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Target entry path inside APK/ZIP" },
+        action: { type: "string", enum: ["replace_text", "regex_replace", "insert_before", "insert_after", "prepend", "append", "edit_lines"] },
+        find: { type: "string", description: "Exact anchor text or regex pattern (required for replace_text/regex_replace/insert_before/insert_after)" },
+        content: { type: "string", description: "Code/menu/text to insert or replacement text" },
+        replace_all: { type: "boolean", description: "Default false" },
+        flags: { type: "string", description: "Regex flags, e.g. 'g' or 'gi'" },
+        start_line: { type: "number", description: "1-indexed line for edit_lines" },
+        end_line: { type: "number", description: "Inclusive end line for edit_lines" },
+        summary: { type: "string" },
+      },
+      required: ["path", "action"],
+    },
+  },
+  {
     name: "app_generate_jni_stub",
     description: "Generate matching Java native method declaration and C++ JNIEXPORT/JNICALL stub for a standard Android NDK library.",
     inputSchema: {
@@ -2105,7 +2154,7 @@ async function runTool(name, args, env) {
     const ws = await ensureWorkspaceRepo(env);
     const p = safeEntryKey(args.path);
     const content = await ghGetTextFile(ws, `files/${p}`, env);
-    if (content !== null) return JSON.stringify({ ok: true, path: p, source: "synced_cache", content: content.slice(0, 60000) }, null, 2);
+    if (content !== null) { const isTrunc = content.length > 60000; return JSON.stringify({ ok: true, path: p, source: "synced_cache", original_length: content.length, truncated: isTrunc, warning: isTrunc ? "FILE LỚN ĐÃ BỊ CẮT KHI ĐỌC (60k chars). TUYỆT ĐỐI KHÔNG dùng action=replace ghi đè cả file! Hãy dùng app_queue_surgical_patch (insert_before/insert_after/replace_text/append/prepend)." : null, content: content.slice(0, 60000) }, null, 2); }
     const existing = await ghGetJsonFile(ws, "requests.json", env);
     const paths = new Set(existing?.data?.paths || []);
     paths.add(p);
@@ -2205,7 +2254,20 @@ async function runTool(name, args, env) {
   }
 
   if (name === "app_queue_patch") {
-    const q = await appendPatches(env, args.patches || [], args.summary);
+    const ws = await ensureWorkspaceRepo(env);
+    const sess = await ghGetJsonFile(ws, "session.json", env);
+    const incoming = Array.isArray(args.patches) ? args.patches : [];
+    for (const pt of incoming) {
+      if ((pt.action || "replace") === "replace" && pt.encoding !== "base64" && !pt.allow_shrink) {
+        const cleanP = safeEntryKey(pt.path);
+        const origText = await ghGetTextFile(ws, `files/${cleanP}`, env);
+        const newLen = String(pt.content || "").length;
+        if (origText && origText.length > 4096 && newLen < origText.length * 0.75) {
+          throw new Error(`CHẶN AN TOÀN (ANTI-SHRINK) trên '${cleanP}': patch replace (${newLen} bytes) nhỏ hơn >25% bản gốc (${origText.length} bytes). Hãy dùng app_queue_surgical_patch để sửa trực tiếp vào file gốc trên Android!`);
+        }
+      }
+    }
+    const q = await appendPatches(env, incoming, args.summary);
     return JSON.stringify({ ok: true, workspace_repo: q.ws, queued_count: q.added.length, total_pending: q.total }, null, 2);
   }
 
@@ -2597,8 +2659,14 @@ async function runTool(name, args, env) {
     }
     const existing = await getLatestEntryContent(ws, p, env);
     const action = args.action || (existing.content !== null && !existing.deleted ? "replace" : "add");
+    if (enc === "utf8" && action === "replace" && existing.content && existing.content.length > 4096 && content.length < existing.content.length * 0.75 && !args.allow_shrink) {
+      throw new Error(`CHẶN AN TOÀN (ANTI-SHRINK): Nội dung mới (${content.length} bytes) nhỏ hơn >25% so với file gốc (${existing.content.length} bytes). Để tránh mất code/hỏng file lớn, hãy dùng app_queue_surgical_patch (insert_after/insert_before/replace_text/append) hoặc đặt allow_shrink=true.`);
+    }
     const validation = enc === "utf8" ? validateCode(p, content) : { ok: true, skipped: "binary/base64" };
-    const q = await appendPatches(env, [{ path: p, action, encoding: enc, content }], args.summary || `${action} ${p}`);
+    if (enc === "utf8" && !validation.ok && !args.allow_syntax_errors) {
+      throw new Error(`CHẶN LỖI CÚ PHÁP trong '${p}': ${validation.issues.join(" | ")}. Hãy sửa lỗi trước khi ghi hoặc đặt allow_syntax_errors=true.`);
+    }
+    const q = await appendPatches(env, [{ path: p, action, encoding: enc, content, allow_shrink: args.allow_shrink }], args.summary || `${action} ${p}`);
     return JSON.stringify({ ok: true, path: p, action, encoding: enc, bytes: content.length, auto_fixes: fixes, validation, queued_total: q.total }, null, 2);
   }
 
@@ -2854,7 +2922,13 @@ async function runTool(name, args, env) {
     }
     patches.push({ path: latest.path, action: latest.content !== null ? "replace" : "add", encoding: "utf8", content: next });
     const diff = latest.content !== null ? buildLineDiff(latest.content, next, 60) : [];
+    if (latest.content && latest.content.length > 4096 && next.length < latest.content.length * 0.75 && !args.allow_shrink) {
+      throw new Error(`CHẶN AN TOÀN (ANTI-SHRINK): Bản remake (${next.length} bytes) nhỏ hơn >25% so với file gốc (${latest.content.length} bytes). Dùng app_queue_surgical_patch nếu chỉ cần thêm menu/chức năng, hoặc truyền allow_shrink=true.`);
+    }
     const validation = validateCode(latest.path, next);
+    if (!validation.ok && !args.allow_syntax_errors) {
+      throw new Error(`CHẶN LỖI CÚ PHÁP trong '${latest.path}': ${validation.issues.join(" | ")}.`);
+    }
     const q = await appendPatches(env, patches, args.summary || `Remake ${latest.path}`);
     return JSON.stringify({ ok: true, path: latest.path, backed_up: patches.length === 2, auto_fixes: fixes, validation, diff_preview: diff.slice(0, 40), queued_total: q.total }, null, 2);
   }
@@ -3362,6 +3436,35 @@ async function runTool(name, args, env) {
     return JSON.stringify({ ok: true, ...pair }, null, 2);
   }
 
+  if (name === "app_queue_surgical_patch") {
+    const p = safeEntryKey(args.path);
+    const act = String(args.action || "");
+    const allowed = ["replace_text", "regex_replace", "insert_before", "insert_after", "prepend", "append", "edit_lines"];
+    if (!allowed.includes(act)) throw new Error(`action không hợp lệ: ${act}. Hỗ trợ: ${allowed.join(", ")}`);
+    if (["replace_text", "regex_replace", "insert_before", "insert_after"].includes(act) && !args.find) {
+      throw new Error(`Cần truyền 'find' (mốc văn bản/regex trong file gốc) cho action='${act}'.`);
+    }
+    const q = await appendPatches(env, [{
+      path: p,
+      action: act,
+      encoding: "utf8",
+      find: args.find,
+      content: String(args.content ?? ""),
+      replace_all: Boolean(args.replace_all),
+      flags: args.flags || "g",
+      start_line: args.start_line,
+      end_line: args.end_line,
+    }], args.summary || `Surgical ${act} on ${p}`);
+    return JSON.stringify({
+      ok: true,
+      mode: "surgical_in_place",
+      path: p,
+      action: act,
+      message: `Đã xếp bản vá phẫu thuật (${act}) cho '${p}'. App Android sẽ sửa trực tiếp trên file gốc đầy đủ mà không cắt xén hay ghi đè toàn bộ.`,
+      queued_total: q.total,
+    }, null, 2);
+  }
+
   throw new Error(`Unknown tool: ${name}`);
 }
 
@@ -3384,29 +3487,93 @@ export default {
           const [sess, patches, reqs] = await Promise.all([ghGetJsonFile(ws, "session.json", env), ghGetJsonFile(ws, "patches.json", env), ghGetJsonFile(ws, "requests.json", env)]);
           return jsonResp({ ok: true, version: VERSION, workspace_repo: ws, session: sess?.data || null, pending_patches: patches?.data?.patches || [], read_requests: reqs?.data?.paths || [] });
         }
+        if (request.method === "GET" && sub === "poll") {
+          const t0 = Date.now();
+          const [patches, reqs] = await Promise.all([
+            ghGetJsonFile(ws, "patches.json", env),
+            ghGetJsonFile(ws, "requests.json", env),
+          ]);
+          return jsonResp({
+            ok: true,
+            version: VERSION,
+            workspace_repo: ws,
+            fast_poll: true,
+            elapsed_ms: Date.now() - t0,
+            pending_patches_count: (patches?.data?.patches || []).length,
+            read_requests: reqs?.data?.paths || [],
+          });
+        }
         if (request.method === "POST" && sub === "sync") {
+          const t0 = Date.now();
           const body = await request.json();
           const entries = Array.isArray(body.entries) ? body.entries.slice(0, 4000) : [];
           const contentMap = body.entriesContent && typeof body.entriesContent === "object" ? body.entriesContent : {};
-          const syncedEntries = [], filesToPush = [];
-          for (const [k, val] of Object.entries(contentMap).slice(0, 12)) {
-            const clean = safeEntryKey(k);
-            if (!clean) continue;
-            syncedEntries.push(clean);
-            filesToPush.push({ path: `files/${clean}`, content: String(val).slice(0, 120000) });
+          const hashSeed = `${body.fileName || ""}|${body.fileSize || 0}|${body.entryCount || entries.length}|${Object.keys(contentMap).sort().map(k => k + ":" + String(contentMap[k] || "").length).join(",")}`;
+          const newHash = computeFastHash(hashSeed);
+          const prevHash = __sessionHashCache.get(ws);
+          const skipPush = !body.force && prevHash === newHash;
+          let syncedEntries = Object.keys(contentMap).slice(0, 12).map(safeEntryKey).filter(Boolean);
+          if (!skipPush) {
+            const filesToPush = [];
+            syncedEntries = [];
+            for (const [k, val] of Object.entries(contentMap).slice(0, 12)) {
+              const clean = safeEntryKey(k);
+              if (!clean) continue;
+              syncedEntries.push(clean);
+              filesToPush.push({ path: `files/${clean}`, content: String(val).slice(0, 120000) });
+            }
+            const sessionObj = {
+              fileName: String(body.fileName || "unknown"),
+              fileSize: Number(body.fileSize || 0),
+              entryCount: Number(body.entryCount || entries.length),
+              counts: body.counts || {},
+              syncedEntries, entries,
+              syncHash: newHash,
+              updatedAt: new Date().toISOString(),
+            };
+            filesToPush.push({ path: "session.json", content: JSON.stringify(sessionObj, null, 2) });
+            await ghPutFilesAtomic(ws, filesToPush, `sync: ${sessionObj.fileName}`, env);
+            __sessionHashCache.set(ws, newHash);
           }
-          const sessionObj = {
-            fileName: String(body.fileName || "unknown"),
-            fileSize: Number(body.fileSize || 0),
-            entryCount: Number(body.entryCount || entries.length),
-            counts: body.counts || {},
-            syncedEntries, entries,
-            updatedAt: new Date().toISOString(),
-          };
-          filesToPush.push({ path: "session.json", content: JSON.stringify(sessionObj, null, 2) });
-          await ghPutFilesAtomic(ws, filesToPush, `sync: ${sessionObj.fileName}`, env);
           const [patches, reqs] = await Promise.all([ghGetJsonFile(ws, "patches.json", env), ghGetJsonFile(ws, "requests.json", env)]);
-          return jsonResp({ ok: true, version: VERSION, workspace_repo: ws, synced_entries: syncedEntries, pending_patches_count: (patches?.data?.patches || []).length, read_requests: reqs?.data?.paths || [] });
+          return jsonResp({
+            ok: true,
+            version: VERSION,
+            workspace_repo: ws,
+            fast_path: skipPush,
+            elapsed_ms: Date.now() - t0,
+            synced_entries: syncedEntries,
+            pending_patches_count: (patches?.data?.patches || []).length,
+            read_requests: reqs?.data?.paths || [],
+          });
+        }
+        if (request.method === "POST" && sub === "upload-entries-batch") {
+          const t0 = Date.now();
+          const body = await request.json();
+          const items = Array.isArray(body.items) ? body.items.slice(0, 20) : [];
+          const files = [];
+          const uploadedPaths = new Set();
+          for (const it of items) {
+            const clean = safeEntryKey(it.path);
+            if (!clean) continue;
+            uploadedPaths.add(clean);
+            files.push({ path: `files/${clean}`, content: String(it.content || "").slice(0, 200000), encoding: it.encoding || "utf8" });
+          }
+          if (files.length) {
+            const [reqs, sess] = await Promise.all([ghGetJsonFile(ws, "requests.json", env), ghGetJsonFile(ws, "session.json", env)]);
+            if (reqs?.data?.paths) {
+              files.push({ path: "requests.json", content: JSON.stringify({ paths: reqs.data.paths.filter(p => !uploadedPaths.has(safeEntryKey(p))), updatedAt: new Date().toISOString() }, null, 2) });
+            }
+            if (sess?.data) {
+              const se = new Set(sess.data.syncedEntries || []);
+              uploadedPaths.forEach(p => se.add(p));
+              sess.data.syncedEntries = [...se];
+              sess.data.updatedAt = new Date().toISOString();
+              files.push({ path: "session.json", content: JSON.stringify(sess.data, null, 2) });
+            }
+            await ghPutFilesAtomic(ws, files, `batch-upload: ${uploadedPaths.size} entry(ies)`, env);
+          }
+          return jsonResp({ ok: true, version: VERSION, workspace_repo: ws, uploaded: [...uploadedPaths], elapsed_ms: Date.now() - t0 });
         }
         if (request.method === "POST" && sub === "upload-entry") {
           const body = await request.json();
