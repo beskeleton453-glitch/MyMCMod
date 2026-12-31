@@ -368,6 +368,24 @@ public class MainActivity extends Activity {
             }
         }
 
+        @JavascriptInterface
+        public String verifyApk(String apkPath) {
+            return ApkValidatorAndSigner.verifyApk(new File(apkPath)).toString();
+        }
+
+        @JavascriptInterface
+        public String signApkDebug(String srcApkPath, String outApkPath) {
+            File src = new File(srcApkPath);
+            File dst = new File(outApkPath);
+            JSONObject signRes = ApkValidatorAndSigner.signApkWithDebugKey(MainActivity.this, src, dst);
+            try {
+                if (signRes.optBoolean("ok", false)) {
+                    signRes.put("verification", ApkValidatorAndSigner.verifyApk(dst));
+                }
+            } catch (Exception ignored) {}
+            return signRes.toString();
+        }
+
         private boolean isBinaryAndroidXmlOrArsc(byte[] data) {
             if (data == null || data.length < 4) return false;
             boolean isAxml = (data[0] == 0x03 && data[1] == 0x00 && data[2] == 0x08 && data[3] == 0x00);
@@ -465,6 +483,7 @@ public class MainActivity extends Activity {
             JSONObject res = new JSONObject();
             int replaced = 0, surgical = 0, added = 0, deleted = 0, skipped = 0;
             JSONArray warnings = new JSONArray();
+            boolean signedOk = false;
             try {
                 JSONArray arr = new JSONArray(patchesJson);
                 Map<String, JSONObject> replaceOrAdd = new HashMap<>();
@@ -496,8 +515,10 @@ public class MainActivity extends Activity {
                 File outDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
                 if (!outDir.exists()) outDir.mkdirs();
                 String safeName = (outFileName != null && !outFileName.isEmpty() ? outFileName : "patched.zip").replaceAll("[^a-zA-Z0-9._-]", "_");
+                boolean isApk = safeName.toLowerCase().endsWith(".apk");
                 File outFile = new File(outDir, safeName);
                 File tmpFile = new File(getCacheDir(), "tmp_" + safeName);
+                File signedTmpFile = new File(getCacheDir(), "signed_" + safeName);
 
                 Set<String> written = new HashSet<>();
                 byte[] buf = new byte[32768];
@@ -642,18 +663,53 @@ public class MainActivity extends Activity {
                         throw new Exception("File sau khi vá bị rỗng");
                     }
                 }
-                if (!copyRecursive(tmpFile, outFile)) {
+
+                File finalSource = tmpFile;
+                if (isApk) {
+                    JSONObject signRes = ApkValidatorAndSigner.signApkWithDebugKey(MainActivity.this, tmpFile, signedTmpFile);
+                    if (signRes.optBoolean("ok", false)) {
+                        finalSource = signedTmpFile;
+                        signedOk = true;
+                    } else {
+                        warnings.put("Không tự ký được APK: " + signRes.optString("error", "unknown"));
+                    }
+                }
+
+                if (!copyRecursive(finalSource, outFile)) {
                     throw new Exception("Không lưu được file ra thư mục Download");
                 }
                 tmpFile.delete();
+                if (signedTmpFile.exists()) signedTmpFile.delete();
+
+                JSONObject verification = null;
+                if (isApk) {
+                    verification = ApkValidatorAndSigner.verifyApk(outFile);
+                    JSONArray vWarnings = verification.optJSONArray("warnings");
+                    if (vWarnings != null) {
+                        for (int wi = 0; wi < vWarnings.length(); wi++) {
+                            warnings.put(vWarnings.getString(wi));
+                        }
+                    }
+                    JSONArray vErrors = verification.optJSONArray("errors");
+                    if (vErrors != null) {
+                        for (int ei = 0; ei < vErrors.length(); ei++) {
+                            warnings.put("LỖI KIỂM TRA APK: " + vErrors.getString(ei));
+                        }
+                    }
+                }
+
                 res.put("ok", true);
                 res.put("path", outFile.getAbsolutePath());
+                res.put("signed", signedOk);
                 res.put("replaced", replaced);
                 res.put("surgical", surgical);
                 res.put("added", added);
                 res.put("deleted", deleted);
                 res.put("skipped", skipped);
                 res.put("warnings", warnings);
+                if (verification != null) {
+                    res.put("verification", verification);
+                }
             } catch (Exception e) {
                 try {
                     res.put("ok", false);

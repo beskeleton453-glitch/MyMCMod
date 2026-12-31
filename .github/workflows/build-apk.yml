@@ -18,6 +18,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Export debug keystore as PKCS12 asset
+        run: |
+          mkdir -p app/src/main/assets
+          rm -f app/src/main/assets/nexus-debug.p12
+          keytool -importkeystore \
+            -srckeystore app/nexus-debug.keystore \
+            -srcstoretype JKS \
+            -srcstorepass android \
+            -destkeystore app/src/main/assets/nexus-debug.p12 \
+            -deststoretype PKCS12 \
+            -deststorepass android \
+            -noprompt
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
